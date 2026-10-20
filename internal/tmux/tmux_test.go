@@ -401,8 +401,16 @@ func (f *fakeClient) GlobalOption(key string) (string, error) {
 }
 
 func (f *fakeClient) SetControlFlags(flags string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.controlFlags = append(f.controlFlags, flags)
 	return f.controlFlagsErr
+}
+
+func (f *fakeClient) controlFlagSets() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.controlFlags...)
 }
 
 func (f *fakeClient) Options(target, level string) ([]*gotmux.Option, error) {

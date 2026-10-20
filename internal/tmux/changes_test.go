@@ -2,6 +2,7 @@ package tmux
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -91,7 +92,8 @@ func TestChangeForStreamMarkers(t *testing.T) {
 		{"reconnected pointer", &gotmux.ReconnectedNotification{}, all},
 		{"overflow", gotmux.OverflowNotification{Dropped: 3}, all},
 		{"overflow pointer", &gotmux.OverflowNotification{Dropped: 3}, all},
-		{"disconnected", gotmux.DisconnectedNotification{}, Change{}},
+		{"disconnected", gotmux.DisconnectedNotification{}, all},
+		{"disconnected pointer", &gotmux.DisconnectedNotification{}, all},
 		{"unknown", gotmux.UnknownNotification{Event: gotmux.Event{Name: "new-thing"}}, Change{}},
 		{"topology subscription", &gotmux.SubscriptionChangedNotification{Name: topologySubscription, Value: "$0[@0:0(%0/)]"}, all},
 		{"nil", nil, Change{}},
@@ -179,8 +181,16 @@ func TestWatchChangesSubscribesAndFollowsHostSession(t *testing.T) {
 	if len(subs) != 2 || subs[0].name != paneSubscription || subs[1].name != topologySubscription {
 		t.Fatalf("subscriptions = %+v, want pane labels then server topology", subs)
 	}
-	if subs[0].target != gotmux.SubAllPanes || !strings.Contains(subs[0].format, "#{pane_title}") || !strings.Contains(subs[0].format, "pane_active") {
-		t.Fatalf("pane subscription should watch every pane's label and active flag, got %+v", subs[0])
+	if subs[0].target != gotmux.SubSession || !strings.HasPrefix(subs[0].format, "#{S:") ||
+		!strings.Contains(subs[0].format, "#{pane_title}") || !strings.Contains(subs[0].format, "pane_active") {
+		t.Fatalf("pane subscription should be session-level and loop over every server pane's title and active flag, got %+v", subs[0])
+	}
+	if strings.Contains(subs[0].format, "history") {
+		t.Fatalf("pane subscription must not watch history counters (they change on every output line), got %q", subs[0].format)
+	}
+	flags := fake.controlFlagSets()
+	if !slices.Contains(flags, "no-output") || !slices.Contains(flags, "new-layouts") {
+		t.Fatalf("control flags should be applied with the stream, got %v", flags)
 	}
 }
 
@@ -206,5 +216,8 @@ func TestWatchChangesResubscribesAfterReconnect(t *testing.T) {
 	}
 	if got := fake.switchCount(); got != 2 {
 		t.Fatalf("switch-client calls = %d, want 2 (initial + after reconnect)", got)
+	}
+	if got := len(fake.controlFlagSets()); got != 4 {
+		t.Fatalf("control flag sets after reconnect = %d, want no-output and new-layouts applied twice (4): they die with the connection", got)
 	}
 }

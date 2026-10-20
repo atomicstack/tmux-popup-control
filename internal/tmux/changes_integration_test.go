@@ -12,7 +12,7 @@ import (
 // startWatchedServer starts an isolated server with one session that plays
 // the popup's host session, and opens the change stream on it. The test is
 // skipped while the vendored gotmuxcc cannot deliver notifications.
-func startWatchedServer(t *testing.T) (socket, sessionID string, changes <-chan Change) {
+func startWatchedServer(t *testing.T, otherSessions ...string) (socket, sessionID string, changes <-chan Change) {
 	t.Helper()
 	testutil.RequireTmux(t)
 	socket, cleanup, logDir := testutil.StartIsolatedTmuxServer(t)
@@ -25,8 +25,13 @@ func startWatchedServer(t *testing.T) (socket, sessionID string, changes <-chan 
 	if err != nil {
 		t.Skipf("skipping: unable to create session (%v)", err)
 	}
+	for _, name := range otherSessions {
+		if err := testutil.TmuxCommand(socket, "new-session", "-d", "-s", name).Run(); err != nil {
+			t.Fatalf("create session %s: %v", name, err)
+		}
+	}
 	// The launcher passes the host session id; the stream follows it so the
-	// session-scoped notifications and the pane subscription cover it.
+	// session-scoped notifications cover it.
 	t.Setenv("TMUX_POPUP_CONTROL_SESSION_ID", sessionID)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -90,6 +95,25 @@ func TestWatchChangesReportsPaneTitleIntegration(t *testing.T) {
 	awaitChange(t, changes, 3*time.Second, paneReport)
 
 	if err := testutil.TmuxCommand(socket, "select-pane", "-t", sessionID+":", "-T", "retitled").Run(); err != nil {
+		t.Fatalf("select-pane -T: %v", err)
+	}
+	awaitChange(t, changes, 3*time.Second, paneReport)
+}
+
+// TestWatchChangesReportsPaneTitleInOtherSessionIntegration is the case a
+// per-pane subscription cannot cover: tmux evaluates those against the
+// attached session only. The pane subscription is session-level with a
+// server-wide loop, so a retitle in a session the control client is not
+// attached to still arrives.
+func TestWatchChangesReportsPaneTitleInOtherSessionIntegration(t *testing.T) {
+	socket, _, changes := startWatchedServer(t, "elsewhere")
+
+	paneReport := func(c Change) bool {
+		return c.Panes && !c.Windows && !c.Sessions && c.Reason == "subscription-changed"
+	}
+	awaitChange(t, changes, 3*time.Second, paneReport) // the subscription's first value
+
+	if err := testutil.TmuxCommand(socket, "select-pane", "-t", "elsewhere:", "-T", "retitled-elsewhere").Run(); err != nil {
 		t.Fatalf("select-pane -T: %v", err)
 	}
 	awaitChange(t, changes, 3*time.Second, paneReport)

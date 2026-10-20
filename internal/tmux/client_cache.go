@@ -30,8 +30,8 @@ var ErrDialForbidden = errors.New("tmux: control-mode dial forbidden in this tes
 // ForbidDialForTests makes every control-mode dial fail with ErrDialForbidden
 // instead of running the gotmuxcc constructor. Unit-test fixtures carry
 // placeholder socket paths ("sock", "x", ""); handed to the real dialer those
-// exec `tmux list-sessions` against the host and, before gotmuxcc v0.5.0,
-// started a stray server per call. Packages whose tests must never reach a
+// spawn a `tmux -C -N attach-session` against the host (before gotmuxcc
+// v0.5.0 they started a stray server per call). Packages whose tests must never reach a
 // real tmux install this in TestMain. The returned func restores the dialer.
 func ForbidDialForTests() (restore func()) {
 	clientInitMu.Lock()

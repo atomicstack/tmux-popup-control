@@ -30,16 +30,25 @@ func (c Change) Any() bool {
 var changeAll = Change{Sessions: true, Windows: true, Panes: true}
 
 const (
-	// paneSubscription names the refresh-client -B subscription on every pane
-	// in the attached session, evaluating the pane label the popup renders
-	// plus the active flag. Its %subscription-changed means a displayed pane
-	// label may have changed; nothing else reports titles, commands or sizes.
+	// paneSubscription names a session-level refresh-client -B subscription
+	// whose format loops over every session, window and pane on the server
+	// (paneSubscriptionFormat). tmux evaluates per-pane subscriptions against
+	// the attached session only, but the #{S:…} loop inside a session-level
+	// one sees everything, so this is how pane titles, commands, sizes and
+	// active flags in other sessions reach the popup. History counters are
+	// left out on purpose: they change on every line of output and would
+	// turn the subscription into a once-a-second poll; the safety poll keeps
+	// them roughly current.
 	paneSubscription = "tpc-panes"
 	// topologySubscription names gotmuxcc's server-topology subscription, the
 	// one signal a single connection gets for sessions, windows and panes
 	// appearing or vanishing in sessions it is not attached to.
 	topologySubscription = "tpc-topology"
 )
+
+// paneSubscriptionFormat is one record per pane on the server: id, title,
+// current command, size and active flag.
+const paneSubscriptionFormat = "#{S:#{W:#{P:#{pane_id}=#{pane_title}|#{pane_current_command}|#{pane_width}x#{pane_height}|#{?pane_active,1,0}/}}}"
 
 // WatchChanges returns a stream of change hints for the server at socketPath,
 // derived from the control-mode notifications on the shared connection. The
@@ -48,10 +57,12 @@ const (
 // stream.
 //
 // Before returning, the control client is pointed at the popup's host session
-// (tmux scopes %window-*, %layout-change and every per-pane subscription to the
-// attached session, and gotmuxcc attaches wherever tmux's attach-session
-// lands) and the two subscriptions are registered. Both live on the tmux
-// client, so they are applied again after every reconnect.
+// (tmux sends %layout-change and %window-* only for the attached session, and
+// gotmuxcc attaches wherever tmux's attach-session lands, so this is what makes
+// the user's own session report instantly) and the two subscriptions are
+// registered. The client flags, the session and the subscriptions all live on
+// the tmux client and die with the connection, so they are applied again after
+// every reconnect.
 var WatchChanges = watchChanges
 
 func watchChanges(ctx context.Context, socketPath string) (<-chan Change, error) {
@@ -94,10 +105,13 @@ func watchChanges(ctx context.Context, socketPath string) (<-chan Change, error)
 	return out, nil
 }
 
-// prepareStream follows the host session and registers the subscriptions.
-// Every step is best effort: a failure costs coverage (the safety poll still
-// runs), never the stream.
+// prepareStream re-applies the client flags, follows the host session and
+// registers the subscriptions. Every step is best effort: a failure costs
+// coverage (the safety poll still runs), never the stream.
 func prepareStream(ctx context.Context, socketPath string, client tmuxClient) {
+	// no-output and new-layouts are client flags; a reconnect comes up
+	// without them, and %output would then flood the stream.
+	configureControlClient(client)
 	if id := hostSessionID(); id != "" {
 		// No TargetClient: switch-client acts on the client that sent it,
 		// which over control mode is the control client itself.
@@ -105,20 +119,12 @@ func prepareStream(ctx context.Context, socketPath string, client tmuxClient) {
 			logging.Trace("tmux.changes.follow_failed", map[string]any{"session": id, "err": err.Error()})
 		}
 	}
-	if err := client.SubscribeContext(ctx, paneSubscription, gotmux.SubAllPanes, paneSubscriptionFormat(socketPath)); err != nil {
+	if err := client.SubscribeContext(ctx, paneSubscription, gotmux.SubSession, paneSubscriptionFormat); err != nil {
 		logging.Trace("tmux.changes.subscribe_failed", map[string]any{"name": paneSubscription, "err": err.Error()})
 	}
 	if err := client.SubscribeServerTopologyContext(ctx, topologySubscription); err != nil {
 		logging.Trace("tmux.changes.subscribe_failed", map[string]any{"name": topologySubscription, "err": err.Error()})
 	}
-}
-
-// paneSubscriptionFormat is the pane label the popup renders (the user's
-// @tmux-popup-control-pane-format or the default) plus the active flag, so
-// tmux reports exactly when a displayed label would change and any field a
-// future label adds is covered without further work here.
-func paneSubscriptionFormat(socketPath string) string {
-	return paneLabelExpr(socketPath) + "#{?pane_active,1,0}"
 }
 
 func isReconnected(n gotmux.Notification) bool {
@@ -143,9 +149,11 @@ func changeForEvent(evt gotmux.Event) Change {
 //
 // Session labels embed the window count and window/pane display ids embed the
 // session name, so anything that adds or removes a window, or renames a
-// session, invalidates every kind. The stream markers gotmuxcc adds (a
-// reconnect, an overflow of its buffer) mean the state is unknown, as does the
-// server-topology subscription changing. %session-changed only says which
+// session, invalidates every kind. The stream markers gotmuxcc adds mean the
+// state is unknown: a reconnect, an overflow of its buffer, and a disconnect,
+// which is reported as "everything" so the next fetch fails at once and the
+// UI shows the outage instead of waiting for the safety poll; the
+// server-topology subscription changing means the same. %session-changed only says which
 // session this control client is attached to (it follows the host session on
 // purpose) and nothing displayed depends on that, so it maps to nothing.
 func changeFor(n gotmux.Notification) Change {
@@ -155,7 +163,8 @@ func changeFor(n gotmux.Notification) Change {
 		*gotmux.WindowAddNotification, *gotmux.WindowCloseNotification,
 		*gotmux.UnlinkedWindowAddNotification, *gotmux.UnlinkedWindowCloseNotification,
 		gotmux.ReconnectedNotification, *gotmux.ReconnectedNotification,
-		gotmux.OverflowNotification, *gotmux.OverflowNotification:
+		gotmux.OverflowNotification, *gotmux.OverflowNotification,
+		gotmux.DisconnectedNotification, *gotmux.DisconnectedNotification:
 		c = changeAll
 	case *gotmux.WindowRenamedNotification, *gotmux.UnlinkedWindowRenamedNotification,
 		*gotmux.SessionWindowChangedNotification, *gotmux.LayoutChangeNotification,
