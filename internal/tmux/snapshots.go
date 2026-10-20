@@ -421,12 +421,23 @@ func fallbackWindowLines(windows []*gotmux.Window) []windowLine {
 	return lines
 }
 
+// defaultPaneLabelExpr is the pane label rendered when the user sets no
+// @tmux-popup-control-pane-format.
+const defaultPaneLabelExpr = "[#{window_name}:#{pane_title}] " + paneCommandFormat + paneProgramStatusFormat + "  [#{pane_width}x#{pane_height}] [history #{history_size}/#{history_limit}, #{history_bytes} bytes] #{?pane_active,[active],[inactive]}"
+
+// paneLabelExpr returns the tmux format the pane list renders after the
+// "session:window.pane: " prefix. The change stream subscribes to the same
+// expression so tmux reports when a displayed label changes.
+func paneLabelExpr(socketPath string) string {
+	if expr := strings.TrimSpace(Option(socketPath, "TMUX_POPUP_CONTROL_PANE_FORMAT", "@tmux-popup-control-pane-format")); expr != "" {
+		return expr
+	}
+	return defaultPaneLabelExpr
+}
+
 func fetchPaneLines(ctx context.Context, socketPath string, client tmuxClient) ([]paneLine, error) {
 	filter := strings.TrimSpace(Option(socketPath, "TMUX_POPUP_CONTROL_PANE_FILTER", "@tmux-popup-control-pane-filter"))
-	formatExpr := strings.TrimSpace(Option(socketPath, "TMUX_POPUP_CONTROL_PANE_FORMAT", "@tmux-popup-control-pane-format"))
-	if formatExpr == "" {
-		formatExpr = "[#{window_name}:#{pane_title}] " + paneCommandFormat + paneProgramStatusFormat + "  [#{pane_width}x#{pane_height}] [history #{history_size}/#{history_limit}, #{history_bytes} bytes] #{?pane_active,[active],[inactive]}"
-	}
+	formatExpr := paneLabelExpr(socketPath)
 	labelFormat := fmt.Sprintf("#S:#{window_index}.#{pane_index}: %s", formatExpr)
 	format := fmt.Sprintf("#{pane_id}\t#{window_id}\t#{session_id}\t#S:#{window_index}.#{pane_index}\t%s\t#{session_name}\t#{window_name}\t#{window_index}\t#{pane_index}\t#{?pane_active&&window_active&&session_attached,1,0}\t#{?%s,1,0}\t#{pane_program_state}\t#{pane_program_kind}\t#{pane_program_name}", labelFormat, PopupPaneOption)
 	listFn := func(filter, format string) ([]string, error) {

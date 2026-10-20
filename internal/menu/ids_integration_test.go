@@ -33,12 +33,12 @@ func setupWeirdSession(t *testing.T, socket string) weirdSessionFixture {
 	tmuxRun(t, socket, "select-window", "-t", tmp+":0")
 	tmuxRun(t, socket, "select-pane", "-t", tmp+":0.0")
 
-	// The name deliberately sorts *before* the pooled keepalive session.
-	// gotmuxcc's control bridge attaches to the first session listed by
-	// list-sessions, which tmux orders by name, so this fixture is the one
-	// it picks. Since gotmuxcc v0.4.0 discoverAttachTarget asks for
-	// #{session_id} rather than #{session_name}, a ':' in the name no
-	// longer makes that target unparseable and the connection comes up.
+	// The ':' in the name is the point: every tmux command the menu sends
+	// must target the session id, never the name. Where the control client
+	// lands no longer matters: since gotmuxcc v0.6.0 the connection is one
+	// `tmux -C -N attach-session` with no target (tmux picks the most
+	// recently used session) and the watcher moves the client to the
+	// popup's host session itself, so no name is ever parsed on the way in.
 	fx := weirdSessionFixture{socket: socket, name: "aa:weird"}
 	fx.sessionID = tmuxOut(t, socket, "display-message", "-t", tmp, "-p", "#{session_id}")
 	for _, line := range strings.Split(tmuxOut(t, socket, "list-panes", "-s", "-t", tmp,

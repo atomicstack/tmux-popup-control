@@ -2,9 +2,9 @@ package tmux
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	gotmux "github.com/atomicstack/gotmuxcc/gotmuxcc"
 )
@@ -44,7 +44,7 @@ func TestChangeForEvent(t *testing.T) {
 		{"%window-pane-changed @3 %7", windowsPanes},
 		{"%client-session-changed /dev/ttys004 $1 work", sessions},
 		{"%client-detached /dev/ttys004", sessions},
-		{"%session-changed $1 work", sessions},
+		{"%session-changed $1 work", Change{}},
 		{"%subscription-changed " + paneSubscription + " $1 @3 0 %7 : vim", Change{Panes: true}},
 		{"%subscription-changed other $1 - - - : x", Change{}},
 		{"%output %7 hello", Change{}},
@@ -80,16 +80,131 @@ func TestChangeAny(t *testing.T) {
 	}
 }
 
-// TestWatchChangesUnavailableWithoutNotificationAPI pins the behaviour the
-// backend relies on until gotmuxcc exposes its notification stream: the
-// watcher must be told, not handed a channel that never delivers.
-func TestWatchChangesUnavailableWithoutNotificationAPI(t *testing.T) {
-	withStubTmux(t, func(string) (tmuxClient, error) { return &fakeClient{}, nil })
-	ch, err := WatchChanges(context.Background(), "sock")
-	if !errors.Is(err, ErrNotificationsUnavailable) {
-		t.Fatalf("WatchChanges error = %v, want ErrNotificationsUnavailable", err)
+func TestChangeForStreamMarkers(t *testing.T) {
+	all := Change{Sessions: true, Windows: true, Panes: true}
+	tests := []struct {
+		name string
+		n    gotmux.Notification
+		want Change
+	}{
+		{"reconnected", gotmux.ReconnectedNotification{}, all},
+		{"reconnected pointer", &gotmux.ReconnectedNotification{}, all},
+		{"overflow", gotmux.OverflowNotification{Dropped: 3}, all},
+		{"overflow pointer", &gotmux.OverflowNotification{Dropped: 3}, all},
+		{"disconnected", gotmux.DisconnectedNotification{}, Change{}},
+		{"unknown", gotmux.UnknownNotification{Event: gotmux.Event{Name: "new-thing"}}, Change{}},
+		{"topology subscription", &gotmux.SubscriptionChangedNotification{Name: topologySubscription, Value: "$0[@0:0(%0/)]"}, all},
+		{"nil", nil, Change{}},
 	}
-	if ch != nil {
-		t.Fatalf("WatchChanges returned a channel alongside the error")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := changeFor(tt.n)
+			if got.Sessions != tt.want.Sessions || got.Windows != tt.want.Windows || got.Panes != tt.want.Panes {
+				t.Fatalf("changeFor(%T) = %+v, want %+v", tt.n, got, tt.want)
+			}
+			if got.Any() && got.Reason == "" {
+				t.Fatalf("changeFor(%T) set no Reason", tt.n)
+			}
+		})
+	}
+}
+
+func newStreamFake() *fakeClient {
+	return &fakeClient{notifications: make(chan gotmux.Notification, 8)}
+}
+
+func recvChange(t *testing.T, ch <-chan Change) Change {
+	t.Helper()
+	select {
+	case c, ok := <-ch:
+		if !ok {
+			t.Fatalf("change stream closed early")
+		}
+		return c
+	case <-time.After(2 * time.Second):
+		t.Fatalf("no change within 2s")
+	}
+	return Change{}
+}
+
+func TestWatchChangesMapsNotificationsAndStopsOnCancel(t *testing.T) {
+	fake := newStreamFake()
+	withStubTmux(t, func(string) (tmuxClient, error) { return fake, nil })
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	changes, err := WatchChanges(ctx, "sock")
+	if err != nil {
+		t.Fatalf("WatchChanges: %v", err)
+	}
+
+	fake.notifications <- &gotmux.WindowAddNotification{WindowID: "@1"}
+	fake.notifications <- &gotmux.OutputNotification{PaneID: "%1"} // nothing the popup shows
+	fake.notifications <- &gotmux.SessionRenamedNotification{SessionID: "$1", Name: "work"}
+
+	if got := recvChange(t, changes); !got.Windows || !got.Sessions || !got.Panes {
+		t.Fatalf("window-add mapped to %+v, want everything", got)
+	}
+	if got := recvChange(t, changes); got.Reason != "session-renamed" {
+		t.Fatalf("expected the output notification to be skipped and session-renamed next, got %+v", got)
+	}
+
+	cancel()
+	select {
+	case _, ok := <-changes:
+		if ok {
+			t.Fatalf("expected the stream to close after cancel")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatalf("stream still open 2s after cancel")
+	}
+}
+
+func TestWatchChangesSubscribesAndFollowsHostSession(t *testing.T) {
+	fake := newStreamFake()
+	withStubTmux(t, func(string) (tmuxClient, error) { return fake, nil })
+	t.Setenv("TMUX_POPUP_CONTROL_SESSION_ID", "$3")
+	t.Setenv("TMUX", "")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	if _, err := WatchChanges(ctx, "sock"); err != nil {
+		t.Fatalf("WatchChanges: %v", err)
+	}
+
+	if fake.lastSwitchOpts == nil || fake.lastSwitchOpts.TargetSession != "$3" || fake.lastSwitchOpts.TargetClient != "" {
+		t.Fatalf("control client should follow the host session with switch-client -t $3 (no -c), got %+v", fake.lastSwitchOpts)
+	}
+	subs := fake.subscriptions()
+	if len(subs) != 2 || subs[0].name != paneSubscription || subs[1].name != topologySubscription {
+		t.Fatalf("subscriptions = %+v, want pane labels then server topology", subs)
+	}
+	if subs[0].target != gotmux.SubAllPanes || !strings.Contains(subs[0].format, "#{pane_title}") || !strings.Contains(subs[0].format, "pane_active") {
+		t.Fatalf("pane subscription should watch every pane's label and active flag, got %+v", subs[0])
+	}
+}
+
+func TestWatchChangesResubscribesAfterReconnect(t *testing.T) {
+	fake := newStreamFake()
+	withStubTmux(t, func(string) (tmuxClient, error) { return fake, nil })
+	t.Setenv("TMUX_POPUP_CONTROL_SESSION_ID", "$3")
+	t.Setenv("TMUX", "")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	changes, err := WatchChanges(ctx, "sock")
+	if err != nil {
+		t.Fatalf("WatchChanges: %v", err)
+	}
+	fake.notifications <- gotmux.ReconnectedNotification{}
+
+	if got := recvChange(t, changes); !got.Sessions || !got.Windows || !got.Panes {
+		t.Fatalf("reconnect should invalidate everything, got %+v", got)
+	}
+	if got := len(fake.subscriptions()); got != 4 {
+		t.Fatalf("subscriptions after reconnect = %d, want the initial two re-applied (4)", got)
+	}
+	if got := fake.switchCount(); got != 2 {
+		t.Fatalf("switch-client calls = %d, want 2 (initial + after reconnect)", got)
 	}
 }

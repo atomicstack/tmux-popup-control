@@ -286,6 +286,27 @@ func (c *tracedTmuxClient) ListPanesFormat(target, filter, format string) ([]str
 	})
 }
 
+func (c *tracedTmuxClient) NotificationsContext(ctx context.Context) <-chan gotmux.Notification {
+	return c.inner.NotificationsContext(ctx)
+}
+
+func (c *tracedTmuxClient) SubscribeContext(ctx context.Context, name string, target gotmux.SubscriptionTarget, format string) error {
+	attrs := c.baseAttrs()
+	attrs["name"] = name
+	attrs["target"] = string(target)
+	return c.traceErr("subscribe", name, attrs, func() error {
+		return c.inner.SubscribeContext(ctx, name, target, format)
+	})
+}
+
+func (c *tracedTmuxClient) SubscribeServerTopologyContext(ctx context.Context, name string) error {
+	attrs := c.baseAttrs()
+	attrs["name"] = name
+	return c.traceErr("subscribe_topology", name, attrs, func() error {
+		return c.inner.SubscribeServerTopologyContext(ctx, name)
+	})
+}
+
 func (c *tracedTmuxClient) Command(parts ...string) (string, error) {
 	target := ""
 	if len(parts) > 0 {

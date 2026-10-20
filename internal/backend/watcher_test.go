@@ -2,6 +2,7 @@ package backend
 
 import (
 	"context"
+	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -39,8 +40,10 @@ func countingFetchers(c *fetchCounts, gate <-chan struct{}) map[Kind]fetchFunc {
 	}
 }
 
+var errNoStream = errors.New("no notification stream in this test")
+
 func noNotifications(context.Context, string) (<-chan tmux.Change, error) {
-	return nil, tmux.ErrNotificationsUnavailable
+	return nil, errNoStream
 }
 
 func notifications(ch chan tmux.Change) changeSource {

@@ -225,6 +225,10 @@ type tmuxClient interface {
 	ListSessionsFormat(format string) ([]string, error)
 	ListWindowsFormat(target, filter, format string) ([]string, error)
 	ListPanesFormat(target, filter, format string) ([]string, error)
+	// Notification stream and subscriptions (control-mode); see changes.go.
+	NotificationsContext(ctx context.Context) <-chan gotmux.Notification
+	SubscribeContext(ctx context.Context, name string, target gotmux.SubscriptionTarget, format string) error
+	SubscribeServerTopologyContext(ctx context.Context, name string) error
 	// Raw command for operations that have no explicit target
 	// (e.g. resize-pane without a pane ID,
 	// kill-pane without a Tmux-level method).

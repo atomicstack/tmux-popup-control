@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	gotmux "github.com/atomicstack/gotmuxcc/gotmuxcc"
@@ -94,7 +95,18 @@ func (s *stubSessionHandle) Kill() error {
 	return s.killErr
 }
 
+// fakeSubscription records one refresh-client -B registration.
+type fakeSubscription struct {
+	name   string
+	target gotmux.SubscriptionTarget
+	format string
+}
+
 type fakeClient struct {
+	mu             sync.Mutex
+	notifications  chan gotmux.Notification
+	subscribeErr   error
+	subs           []fakeSubscription
 	sessions       []*gotmux.Session
 	sessionsErr    error
 	windows        []*gotmux.Window
@@ -224,7 +236,43 @@ func (f *fakeClient) ListPanesFormatContext(_ context.Context, target, filter, f
 	return f.ListPanesFormat(target, filter, format)
 }
 
+// NotificationsContext hands out the test's notification channel, or an
+// already-closed one like gotmuxcc does for a client with no stream.
+func (f *fakeClient) NotificationsContext(context.Context) <-chan gotmux.Notification {
+	if f.notifications == nil {
+		closed := make(chan gotmux.Notification)
+		close(closed)
+		return closed
+	}
+	return f.notifications
+}
+
+func (f *fakeClient) SubscribeContext(_ context.Context, name string, target gotmux.SubscriptionTarget, format string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.subs = append(f.subs, fakeSubscription{name: name, target: target, format: format})
+	return f.subscribeErr
+}
+
+func (f *fakeClient) SubscribeServerTopologyContext(_ context.Context, name string) error {
+	return f.SubscribeContext(context.Background(), name, gotmux.SubSession, gotmux.ServerTopologyFormat)
+}
+
+func (f *fakeClient) subscriptions() []fakeSubscription {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]fakeSubscription(nil), f.subs...)
+}
+
+func (f *fakeClient) switchCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.switchCalls
+}
+
 func (f *fakeClient) SwitchClient(opts *gotmux.SwitchClientOptions) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.switchCalls++
 	if opts != nil {
 		cp := *opts
