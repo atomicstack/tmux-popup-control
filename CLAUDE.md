@@ -90,7 +90,7 @@ This is a [Bubble Tea](https://github.com/charmbracelet/bubbletea) TUI that wrap
 main.go                   → config loading, signal handling, app.Run(), subcommands
 internal/config/          → CLI flags + env vars → Config struct
 internal/app/             → wires backend.Watcher + ui.Model, runs tea.Program
-internal/backend/         → Watcher polls tmux every 1.5s (sessions/windows/panes) via goroutines
+internal/backend/         → Watcher: one refresh loop driven by control-mode change hints (tmux.WatchChanges), coalesced, with a safety poll; plain 1.5s polling when hints are unavailable
 internal/data/dispatcher/ → converts backend.Events into state store updates
 internal/state/           → SessionStore, WindowStore, PaneStore (in-memory, thread-safe)
 internal/tmux/            → gotmuxcc control-mode client (primary) + exec fallback
@@ -191,9 +191,9 @@ Two communication paths coexist:
 
 **Resilience:** fetchers fall back to direct `tmux` CLI calls when control-mode races or returns stale data. Vanished resources are silently ignored rather than failing whole queries. The window kill menu removes windows with `UnlinkWindows` (`unlink-window -k -t <@id>` per target, so a window linked into several sessions only leaves the current one), sent directly rather than through a looked-up handle, because newly created windows can be missing from the cached session list. `KillWindow`/`KillWindows` exist but only tests call them.
 
-### Backend polling (`internal/backend/`)
+### Backend refresh (`internal/backend/`)
 
-The `Watcher` runs three goroutines (sessions, windows, panes), each polling on a 1.5s ticker interval. Each poller additionally has a 250ms throttle to prevent bursts if fetches complete faster than expected. `watcher.Stop()` is non-blocking; `watcher.Wait()` drains for tests.
+The `Watcher` runs one refresh loop. It fetches sessions, windows and panes once at start (in that order; the UI runs deferred actions on the first panes event), then opens `tmux.WatchChanges`, a stream of `tmux.Change` hints derived from control-mode notifications (`internal/tmux/changes.go` maps each notification to the snapshot kinds it invalidates). Hints are coalesced for 50ms and refreshes are at least 200ms apart; a hint that arrives mid-refresh re-arms the next one, so nothing is lost. Underneath runs a safety poll: 5s while the stream is live (it covers pane-level changes in sessions other than the one the control client is attached to, which tmux does not notify), the caller's 1.5s when `WatchChanges` returns `ErrNotificationsUnavailable` or the stream closes. Every call on the fetch path takes the watcher's context, so `watcher.Stop()` is non-blocking and `watcher.Wait()` drains promptly. Fetchers and the change source are fields on the struct, swapped in tests.
 
 ### Plugin system (`internal/plugin/`)
 
@@ -262,7 +262,7 @@ The library is vendored under `vendor/` (git-ignored — never stage it). Change
 
 ## Pending work
 
-`context/todo.md` is the live list; don't duplicate it here. Current headline themes: the design review of 2026-12-25 (string-keyed per-level behaviour in `internal/ui`, one declarative menu node table, test seams as package globals), rebasing `feat/notification-watcher` onto gotmuxcc v0.7.0, and the remaining exec fallbacks in `internal/tmux`.
+`context/todo.md` is the live list; don't duplicate it here. Current headline themes: the design review of 2026-12-25 (string-keyed per-level behaviour in `internal/ui`, one declarative menu node table, test seams as package globals) and the remaining exec fallbacks in `internal/tmux`.
 
 ## Testing patterns
 

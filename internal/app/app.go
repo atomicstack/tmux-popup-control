@@ -59,15 +59,14 @@ func Run(cfg Config) error {
 		clientID = tmux.CurrentClientID(socketPath)
 	}
 	watcher := backend.NewWatcher(socketPath, 1500*time.Millisecond)
-	// Tear down in order: stop the watcher and drain its pollers before
+	// Tear down in order: stop the watcher and drain its refresh loop before
 	// closing the shared control-mode client. Stop cancels the watcher context,
-	// which gotmuxcc's context-aware list calls honour, so Wait returns
-	// promptly; the backend's grace window bounds the remainder for the few
-	// calls that still have no context variant. Closing the client afterwards
-	// discards whatever a cancelled or abandoned fetch left outstanding — the
-	// reply is dropped on arrival and Close is idempotent, so this is safe even
-	// with a command still in flight. LIFO defers would close the client first,
-	// hence the explicit ordered teardown here.
+	// which every call on the fetch path honours (gotmuxcc's *Context list
+	// calls), so Wait returns promptly. Closing the client afterwards discards
+	// whatever a cancelled fetch left outstanding — the reply is dropped on
+	// arrival and Close is idempotent, so this is safe even with a command
+	// still in flight. LIFO defers would close the client first, hence the
+	// explicit ordered teardown here.
 	defer func() {
 		watcher.Stop()
 		watcher.Wait()

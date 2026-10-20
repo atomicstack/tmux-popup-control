@@ -71,7 +71,7 @@ func currentSession(ctx context.Context, client tmuxClient) (id, name string, ok
 	if id, name, ok := hostSession(ctx, client); ok {
 		return id, name, true
 	}
-	if clients, err := client.ListClients(); err == nil {
+	if clients, err := client.ListClientsContext(ctx); err == nil {
 		for _, c := range clients {
 			if c != nil && !c.ControlMode && c.Session != "" {
 				return "", c.Session, true

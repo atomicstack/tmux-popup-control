@@ -182,6 +182,7 @@ type tmuxClient interface {
 	ListAllWindows() ([]*gotmux.Window, error)
 	ListAllPanes() ([]*gotmux.Pane, error)
 	ListClients() ([]*gotmux.Client, error)
+	ListClientsContext(ctx context.Context) ([]*gotmux.Client, error)
 	// Context-aware list operations (control-mode). Cancellation is
 	// caller-side: the command has already been written to tmux, so the
 	// request stays in the router's pending queue and its reply is discarded

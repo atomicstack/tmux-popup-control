@@ -235,7 +235,7 @@ list plus the env vars and tmux options that override each default.
   popup pane's title (tmux draws it in the pane border) rather than a header row
 - Side-by-side preview panel with ANSI rendering and mouse-wheel scrolling
   (wheel over the panel scrolls it; wheel over the list moves the cursor)
-- Background polling keeps menu data in sync with tmux state
+- Menu data follows tmux state live: the popup reacts to control-mode notifications and polls only as a safety net
 - Multi-select with Tab for bulk operations
 - Command prompt help line with tmux command summaries under the input field
 - Command completion popup with ghost hints, aligned flag/parameter
@@ -489,7 +489,7 @@ See `CLAUDE.md` for detailed architecture notes. In brief:
 main.go                   CLI entry point, config, signal handling, plugin subcommands
 internal/config/          CLI flags + env vars → Config struct
 internal/app/             wires backend + UI model, runs tea.Program
-internal/backend/         polls tmux state via goroutines
+internal/backend/         keeps tmux state fresh from control-mode change hints, with a safety poll
 internal/state/           thread-safe in-memory stores (sessions, windows, panes)
 internal/tmux/            tmux operations via gotmuxcc control-mode + exec fallback
 internal/menu/            menu tree definitions, loaders, action handlers

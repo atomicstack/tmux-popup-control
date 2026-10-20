@@ -152,6 +152,12 @@ type contextCapturingClient struct {
 	sessionsCtx context.Context
 	windowsCtx  context.Context
 	panesCtx    context.Context
+	clientsCtx  context.Context
+}
+
+func (c *contextCapturingClient) ListClientsContext(ctx context.Context) ([]*gotmux.Client, error) {
+	c.clientsCtx = ctx
+	return c.fakeClient.ListClientsContext(ctx)
 }
 
 func (c *contextCapturingClient) ListSessionsContext(ctx context.Context) ([]*gotmux.Session, error) {
@@ -243,5 +249,37 @@ func TestFetchContextReachesControlModeListCalls(t *testing.T) {
 				t.Fatalf("expected ctx to carry sentinel value for %s, got %v", tt.name, v)
 			}
 		})
+	}
+}
+
+// TestFetchContextReachesListClients proves the context also reaches the
+// list-clients call at the end of the session fetch. gotmuxcc v0.5.0 exports
+// ListClientsContext; using it removes the last uncancellable call from the
+// fetch path, which is what let the backend drop its abandon-grace backstop.
+func TestFetchContextReachesListClients(t *testing.T) {
+	type sentinelKey struct{}
+	sentinelCtx := context.WithValue(context.Background(), sentinelKey{}, "sentinel-value")
+	t.Setenv("TMUX_POPUP_CONTROL_SESSION_FORMAT", "")
+	t.Setenv("TMUX_POPUP_CONTROL_SWITCH_CURRENT", "")
+	t.Setenv("TMUX_POPUP_CONTROL_SESSION_ID", "")
+	t.Setenv("TMUX", "")
+
+	fake := &contextCapturingClient{fakeClient: &fakeClient{
+		sessions: []*gotmux.Session{{Name: "dev", Windows: 1}},
+		clients:  []*gotmux.Client{{Session: "dev", Name: "/dev/ttys001"}},
+	}}
+	withStubTmux(t, func(string) (tmuxClient, error) { return fake, nil })
+	withStubCommander(t, func(name string, args ...string) commander {
+		return stubCommander{output: nil}
+	})
+
+	if _, err := FetchSessionsContext(sentinelCtx, "sock"); err != nil {
+		t.Fatalf("FetchSessionsContext: %v", err)
+	}
+	if fake.clientsCtx == nil {
+		t.Fatalf("list-clients was not called with a context")
+	}
+	if got := fake.clientsCtx.Value(sentinelKey{}); got != "sentinel-value" {
+		t.Fatalf("list-clients context lost the caller's value, got %v", got)
 	}
 }

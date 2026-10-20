@@ -2,7 +2,6 @@ package backend
 
 import (
 	"context"
-	"fmt"
 	"sync"
 	"time"
 
@@ -19,17 +18,79 @@ const (
 	KindPanes
 )
 
-// Event conveys updated data or an error from a backend poll.
+// allKinds lists every kind in refresh order. Sessions go first because
+// window and pane labels embed session names; panes go last because the UI
+// runs deferred actions on the first panes event, by which time everything
+// else is in place.
+var allKinds = []Kind{KindSessions, KindWindows, KindPanes}
+
+// Event conveys updated data or an error from a backend fetch.
 type Event struct {
 	Kind Kind
 	Data any
 	Err  error
 }
 
-// Watcher polls tmux at a fixed interval and publishes events.
+const (
+	// coalesceDelay is how long the watcher waits after the first change hint
+	// before refreshing, so a burst of notifications (a restore creating many
+	// windows, say) costs one fetch rather than one per notification.
+	coalesceDelay = 50 * time.Millisecond
+	// minRefreshGap is the floor between two change-driven refreshes.
+	minRefreshGap = 200 * time.Millisecond
+	// notifiedPollInterval is the safety poll while the notification stream is
+	// live. It covers what notifications do not: pane-level changes in
+	// sessions other than the one the control client is attached to, and
+	// anything lost to a dropped notification.
+	notifiedPollInterval = 5 * time.Second
+)
+
+// fetchFunc retrieves a snapshot of one resource kind for the given socket.
+// The context is the watcher's own: fetchers abandon work once it is
+// cancelled, which is what keeps Stop/Wait bounded.
+type fetchFunc func(ctx context.Context, socketPath string) (any, error)
+
+// changeSource opens the stream of change hints the watcher reacts to.
+type changeSource func(ctx context.Context, socketPath string) (<-chan tmux.Change, error)
+
+// kindSet is the set of kinds awaiting a refresh.
+type kindSet uint8
+
+func kindSetOf(kinds ...Kind) kindSet {
+	var s kindSet
+	for _, k := range kinds {
+		s |= 1 << uint(k)
+	}
+	return s
+}
+
+func (s kindSet) has(k Kind) bool {
+	return s&(1<<uint(k)) != 0
+}
+
+// changeKinds translates a change hint into the kinds it invalidates.
+func changeKinds(c tmux.Change) kindSet {
+	var s kindSet
+	if c.Sessions {
+		s |= kindSetOf(KindSessions)
+	}
+	if c.Windows {
+		s |= kindSetOf(KindWindows)
+	}
+	if c.Panes {
+		s |= kindSetOf(KindPanes)
+	}
+	return s
+}
+
+// Watcher keeps the session, window and pane snapshots fresh and publishes
+// each refetch as an Event. It fetches everything once at start, then refetches
+// the kinds that control-mode change hints name, coalesced, with a slow safety
+// poll underneath; without a change stream it polls at the caller's interval.
 type Watcher struct {
-	socketPath string
-	interval   time.Duration
+	socketPath     string
+	interval       time.Duration // poll interval while change hints are unavailable
+	safetyInterval time.Duration // poll interval while change hints are flowing
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -37,6 +98,203 @@ type Watcher struct {
 	events      chan Event
 	wg          sync.WaitGroup
 	closeEvents sync.Once
+
+	fetchers map[Kind]fetchFunc
+	changes  changeSource
+}
+
+// NewWatcher creates and starts a watcher for the server at socketPath.
+// interval is the poll cadence used when control-mode change hints are
+// unavailable.
+func NewWatcher(socketPath string, interval time.Duration) *Watcher {
+	w := newWatcher(socketPath, interval)
+	w.start()
+	return w
+}
+
+func newWatcher(socketPath string, interval time.Duration) *Watcher {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &Watcher{
+		socketPath:     socketPath,
+		interval:       interval,
+		safetyInterval: notifiedPollInterval,
+		ctx:            ctx,
+		cancel:         cancel,
+		events:         make(chan Event, 16),
+		fetchers:       defaultFetchers(),
+		changes:        tmux.WatchChanges,
+	}
+}
+
+func defaultFetchers() map[Kind]fetchFunc {
+	return map[Kind]fetchFunc{
+		KindSessions: func(ctx context.Context, socketPath string) (any, error) {
+			return tmux.FetchSessionsContext(ctx, socketPath)
+		},
+		KindWindows: func(ctx context.Context, socketPath string) (any, error) {
+			return tmux.FetchWindowsContext(ctx, socketPath)
+		},
+		KindPanes: func(ctx context.Context, socketPath string) (any, error) {
+			return tmux.FetchPanesContext(ctx, socketPath)
+		},
+	}
+}
+
+func (w *Watcher) start() {
+	w.wg.Go(w.run)
+	go w.Wait()
+}
+
+// Events returns a channel of backend events.
+func (w *Watcher) Events() <-chan Event {
+	return w.events
+}
+
+// Stop cancels the watcher. The refresh loop exits once its current fetch
+// observes the cancellation; use Wait if a clean drain is required.
+func (w *Watcher) Stop() {
+	w.cancel()
+}
+
+// Wait blocks until the refresh loop has exited and the events channel is
+// closed. Call after Stop when a clean shutdown is required.
+func (w *Watcher) Wait() {
+	w.wg.Wait()
+	w.closeEvents.Do(func() { close(w.events) })
+}
+
+func (w *Watcher) run() {
+	if !w.refresh(kindSetOf(allKinds...)) {
+		return
+	}
+
+	changes, err := w.changes(w.ctx, w.socketPath)
+	interval := w.interval
+	if err != nil {
+		// No change stream: plain polling, as before notifications existed.
+		changes = nil
+		logging.Trace("backend.changes.unavailable", map[string]any{"err": err.Error()})
+	} else {
+		interval = w.safetyInterval
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	var (
+		dirty       kindSet
+		flush       *time.Timer
+		flushC      <-chan time.Time
+		lastRefresh = time.Now()
+	)
+	defer func() {
+		if flush != nil {
+			flush.Stop()
+		}
+	}()
+	// arm schedules the next change-driven refresh unless one is already
+	// pending: the coalesce window after the first hint, stretched so two
+	// refreshes are never closer than minRefreshGap.
+	arm := func() {
+		if flushC != nil || dirty == 0 {
+			return
+		}
+		flush = time.NewTimer(max(coalesceDelay, minRefreshGap-time.Since(lastRefresh)))
+		flushC = flush.C
+	}
+
+	for {
+		select {
+		case <-w.ctx.Done():
+			return
+		case change, ok := <-changes:
+			if !ok {
+				// The stream ended: gotmuxcc replaced or closed the
+				// connection. Anything may have changed meanwhile, and from
+				// here on only the fallback poll keeps the snapshots fresh.
+				changes = nil
+				ticker.Reset(w.interval)
+				logging.Trace("backend.changes.ended", map[string]any{})
+				dirty = kindSetOf(allKinds...)
+				arm()
+				continue
+			}
+			logging.Trace("backend.change", map[string]any{
+				"reason":   change.Reason,
+				"sessions": change.Sessions,
+				"windows":  change.Windows,
+				"panes":    change.Panes,
+			})
+			dirty |= changeKinds(change)
+			arm()
+		case <-flushC:
+			flush, flushC = nil, nil
+			pending := dirty
+			dirty = 0
+			if !w.refresh(pending) {
+				return
+			}
+			lastRefresh = time.Now()
+		case <-ticker.C:
+			if !w.refresh(kindSetOf(allKinds...)) {
+				return
+			}
+			lastRefresh = time.Now()
+			dirty = 0
+		}
+	}
+}
+
+// refresh fetches and emits every kind in set, in allKinds order. It returns
+// false once the watcher has been stopped.
+func (w *Watcher) refresh(set kindSet) bool {
+	for _, kind := range allKinds {
+		if !set.has(kind) {
+			continue
+		}
+		if !w.fetchAndEmit(kind) {
+			return false
+		}
+	}
+	return true
+}
+
+func (w *Watcher) fetchAndEmit(kind Kind) bool {
+	span := logging.StartSpan("backend", "poll", logging.SpanOptions{
+		Target: kind.String(),
+		Attrs: map[string]any{
+			"socket_path": w.socketPath,
+			"interval_ms": w.interval.Milliseconds(),
+		},
+	})
+	t0 := time.Now()
+	logging.Trace("backend.poll.start", map[string]any{"kind": kind.String()})
+	data, err := w.fetchers[kind](w.ctx, w.socketPath)
+	dur := time.Since(t0)
+	count := watcherItemCount(data)
+	if count >= 0 {
+		span.AddAttr("item_count", count)
+	}
+	errStr := ""
+	if err != nil {
+		errStr = err.Error()
+	}
+	logging.Trace("backend.poll.done", map[string]any{
+		"kind":     kind.String(),
+		"items":    count,
+		"err":      errStr,
+		"duration": dur.String(),
+	})
+	span.End(err)
+	// A fetch cut short by Stop is shutdown, not an error worth reporting.
+	if w.ctx.Err() != nil {
+		return false
+	}
+	select {
+	case <-w.ctx.Done():
+		return false
+	case w.events <- Event{Kind: kind, Data: data, Err: err}:
+		return true
+	}
 }
 
 func (k Kind) String() string {
@@ -49,189 +307,6 @@ func (k Kind) String() string {
 		return "panes"
 	default:
 		return "unknown"
-	}
-}
-
-// NewWatcher creates a backend watcher that polls tmux every interval.
-func NewWatcher(socketPath string, interval time.Duration) *Watcher {
-	ctx, cancel := context.WithCancel(context.Background())
-	w := &Watcher{
-		socketPath: socketPath,
-		interval:   interval,
-		ctx:        ctx,
-		cancel:     cancel,
-		events:     make(chan Event, 16),
-	}
-
-	w.startPollers()
-
-	go w.Wait()
-
-	return w
-}
-
-// Events returns a channel of backend events.
-func (w *Watcher) Events() <-chan Event {
-	return w.events
-}
-
-// Stop cancels the watcher. Pollers exit after their current fetch completes;
-// use Wait if a clean drain is required (e.g. in tests).
-func (w *Watcher) Stop() {
-	w.cancel()
-}
-
-// Wait blocks until all poller goroutines have exited and the events channel
-// is closed. Call after Stop when a clean shutdown is required.
-func (w *Watcher) Wait() {
-	w.wg.Wait()
-	w.closeEvents.Do(func() { close(w.events) })
-}
-
-// fetchFunc retrieves a snapshot of one resource kind for the given socket.
-// The context is the watcher's own: fetchers are expected to abandon work once
-// it is cancelled, which is what keeps Stop/Wait bounded.
-type fetchFunc func(ctx context.Context, socketPath string) (any, error)
-
-// startPollers launches one poller goroutine per resource kind. The pollers
-// differ only by Kind and the fetch function, so they share a single start
-// helper driven by a small table.
-func (w *Watcher) startPollers() {
-	pollers := []struct {
-		kind  Kind
-		fetch fetchFunc
-	}{
-		{KindSessions, func(ctx context.Context, socketPath string) (any, error) {
-			return tmux.FetchSessionsContext(ctx, socketPath)
-		}},
-		{KindWindows, func(ctx context.Context, socketPath string) (any, error) {
-			return tmux.FetchWindowsContext(ctx, socketPath)
-		}},
-		{KindPanes, func(ctx context.Context, socketPath string) (any, error) {
-			return tmux.FetchPanesContext(ctx, socketPath)
-		}},
-	}
-	for _, p := range pollers {
-		w.start(p.kind, p.fetch)
-	}
-}
-
-func (w *Watcher) start(kind Kind, fetch fetchFunc) {
-	throttle := newThrottle(250 * time.Millisecond)
-	w.wg.Go(func() {
-		w.poll(kind, func(ctx context.Context) (any, error) {
-			if err := throttle.wait(ctx); err != nil {
-				return nil, err
-			}
-			return fetch(ctx, w.socketPath)
-		})
-	})
-}
-
-// fetchAbandonGrace bounds how long a poller waits for an in-flight fetch to
-// land after cancellation before abandoning it.
-//
-// Since gotmuxcc v0.2.0 the list calls take a context and return promptly once
-// it is cancelled, so this window is normally never reached. It survives as a
-// backstop for the calls that still have no context variant — ListClients and
-// DisplayMessage, reached through realAttachedClients and currentSessionName —
-// which run near the end of each fetch and would otherwise pin the poller
-// exactly as the uncancellable list calls once did. Those two are fast in
-// practice, so letting them land inside the window lets the poller exit
-// cleanly rather than detaching a goroutine whose result is discarded anyway.
-const fetchAbandonGrace = 250 * time.Millisecond
-
-// awaitFetch runs fetch on its own goroutine so a call that cannot observe
-// cancellation still cannot pin the poller. It returns as soon as the fetch
-// lands; once ctx is cancelled it waits only fetchAbandonGrace longer, then
-// gives up on the result.
-//
-// Giving up is safe rather than lossy: gotmuxcc's own context cancellation is
-// caller-side only — an already-written command stays in the router's pending
-// queue and its reply is discarded on arrival — and Close is idempotent and
-// safe alongside in-flight commands, so the tmux.Shutdown that follows
-// teardown reclaims anything still outstanding.
-func awaitFetch(ctx context.Context, fetch func(context.Context) (any, error)) (any, error) {
-	type result struct {
-		data any
-		err  error
-	}
-	// Buffered so an abandoned fetch can always deliver and exit.
-	done := make(chan result, 1)
-	go func() {
-		data, err := fetch(ctx)
-		done <- result{data: data, err: err}
-	}()
-
-	select {
-	case r := <-done:
-		return r.data, r.err
-	case <-ctx.Done():
-	}
-
-	timer := time.NewTimer(fetchAbandonGrace)
-	defer timer.Stop()
-	select {
-	case r := <-done:
-		return r.data, r.err
-	case <-timer.C:
-		return nil, fmt.Errorf("fetch abandoned after cancellation: %w", ctx.Err())
-	}
-}
-
-func (w *Watcher) poll(kind Kind, fetch func(context.Context) (any, error)) {
-	emit := func() bool {
-		span := logging.StartSpan("backend", "poll", logging.SpanOptions{
-			Target: kind.String(),
-			Attrs: map[string]any{
-				"socket_path": w.socketPath,
-				"interval_ms": w.interval.Milliseconds(),
-			},
-		})
-		t0 := time.Now()
-		logging.Trace("backend.poll.start", map[string]any{"kind": kind.String()})
-		data, err := awaitFetch(w.ctx, fetch)
-		dur := time.Since(t0)
-		count := watcherItemCount(data)
-		if count >= 0 {
-			span.AddAttr("item_count", count)
-		}
-		errStr := ""
-		if err != nil {
-			errStr = err.Error()
-		}
-		logging.Trace("backend.poll.done", map[string]any{
-			"kind":     kind.String(),
-			"items":    count,
-			"err":      errStr,
-			"duration": dur.String(),
-		})
-		span.End(err)
-		evt := Event{Kind: kind, Data: data, Err: err}
-		select {
-		case <-w.ctx.Done():
-			return false
-		case w.events <- evt:
-			return true
-		}
-	}
-
-	if !emit() {
-		return
-	}
-
-	ticker := time.NewTicker(w.interval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-w.ctx.Done():
-			return
-		case <-ticker.C:
-			if !emit() {
-				return
-			}
-		}
 	}
 }
 

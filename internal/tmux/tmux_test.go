@@ -196,6 +196,10 @@ func (f *fakeClient) ListClients() ([]*gotmux.Client, error) {
 	return f.clients, nil
 }
 
+func (f *fakeClient) ListClientsContext(context.Context) ([]*gotmux.Client, error) {
+	return f.ListClients()
+}
+
 func (f *fakeClient) ListSessionsContext(context.Context) ([]*gotmux.Session, error) {
 	return f.ListSessions()
 }

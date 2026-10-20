@@ -46,7 +46,7 @@ func FetchSessionsContext(ctx context.Context, socketPath string) (SessionSnapsh
 		labelMap = fetchSessionLabels(ctx, client, customFormat)
 	}
 	currentID, currentName, currentKnown := currentSession(ctx, client)
-	realClients := realAttachedClients(client)
+	realClients := realAttachedClients(ctx, client)
 	includeCurrent := Option(socketPath, "TMUX_POPUP_CONTROL_SWITCH_CURRENT", "@tmux-popup-control-switch-current") != ""
 	out := make([]Session, 0, len(sessions))
 	for _, s := range sessions {
@@ -312,8 +312,8 @@ func fetchSessionsFallback(ctx context.Context, socketPath string) ([]*gotmux.Se
 // realAttachedClients returns a map from session name to the names of
 // non-control-mode clients attached to it. This excludes gotmuxcc's own
 // control-mode connection, which would otherwise inflate session_attached counts.
-func realAttachedClients(client tmuxClient) map[string][]string {
-	clients, err := client.ListClients()
+func realAttachedClients(ctx context.Context, client tmuxClient) map[string][]string {
+	clients, err := client.ListClientsContext(ctx)
 	if err != nil {
 		return nil
 	}

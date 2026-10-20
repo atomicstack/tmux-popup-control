@@ -71,6 +71,12 @@ func (c *tracedTmuxClient) ListClients() ([]*gotmux.Client, error) {
 	return traceValue("tmux.control", "list_clients", "clients", c.baseAttrs(), c.inner.ListClients)
 }
 
+func (c *tracedTmuxClient) ListClientsContext(ctx context.Context) ([]*gotmux.Client, error) {
+	return traceValue("tmux.control", "list_clients", "clients", c.baseAttrs(), func() ([]*gotmux.Client, error) {
+		return c.inner.ListClientsContext(ctx)
+	})
+}
+
 func (c *tracedTmuxClient) ListSessionsContext(ctx context.Context) ([]*gotmux.Session, error) {
 	return traceValue("tmux.control", "list_sessions", "sessions", c.baseAttrs(), func() ([]*gotmux.Session, error) {
 		return c.inner.ListSessionsContext(ctx)
