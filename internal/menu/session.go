@@ -70,13 +70,19 @@ func SessionRenameAction(ctx Context, item Item) tea.Cmd {
 	if target == "" {
 		return failCmd("invalid session target")
 	}
+	// The item id is the tmux id for an unnamed session, which is not a
+	// name to start editing from.
+	initial := target
+	if entry, ok := ctx.SessionEntryFor(target); ok {
+		initial = entry.Name
+	}
 	return func() tea.Msg {
 		events.Session.RenamePrompt(target)
 		return SessionPrompt{
 			Context: ctx,
 			Action:  "session:rename",
 			Target:  target,
-			Initial: target,
+			Initial: initial,
 		}
 	}
 }
@@ -473,6 +479,26 @@ func SessionEntriesFromTmux(sessions []tmux.Session) []SessionEntry {
 	return entries
 }
 
+// UnnamedSessionLabel is shown in place of an empty session name.
+const UnnamedSessionLabel = tmux.UnnamedSessionLabel
+
+// sessionItemID is the menu item id for a session: its name, which is what
+// users filter on, or its tmux id when tmux let it have no name.
+func sessionItemID(entry SessionEntry) string {
+	if entry.Name != "" {
+		return entry.Name
+	}
+	return entry.ID
+}
+
+// sessionDisplayName is the session's name, or a placeholder when it is empty.
+func sessionDisplayName(entry SessionEntry) string {
+	if entry.Name == "" {
+		return UnnamedSessionLabel
+	}
+	return entry.Name
+}
+
 func sessionDisplayLabel(entry SessionEntry) string {
 	label := strings.TrimSpace(entry.Label)
 	if label == "" {
@@ -489,7 +515,7 @@ func sessionDisplayLabel(entry SessionEntry) string {
 func SessionEntriesToItems(entries []SessionEntry) []Item {
 	items := make([]Item, 0, len(entries))
 	for _, entry := range entries {
-		items = append(items, Item{ID: entry.Name, Label: entry.Label})
+		items = append(items, Item{ID: sessionItemID(entry), Label: entry.Label})
 	}
 	return items
 }
@@ -533,7 +559,7 @@ func sessionTableItems(entries []SessionEntry) []Item {
 	rows := make([][]string, 0, len(entries))
 	ids := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		name := entry.Name
+		name := sessionDisplayName(entry)
 		windows := fmt.Sprintf("%d windows", entry.Windows)
 		status := sessionStatus(entry)
 		current := ""
@@ -541,7 +567,7 @@ func sessionTableItems(entries []SessionEntry) []Item {
 			current = "current"
 		}
 		rows = append(rows, []string{name, windows, status, current})
-		ids = append(ids, entry.Name)
+		ids = append(ids, sessionItemID(entry))
 	}
 	return tableItems(rows, ids, []table.Alignment{table.AlignLeft, table.AlignRight, table.AlignLeft, table.AlignLeft})
 }

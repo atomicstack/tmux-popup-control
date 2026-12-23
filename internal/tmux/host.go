@@ -38,36 +38,51 @@ func hostSessionID() string {
 	return ""
 }
 
-// hostSessionName resolves hostSessionID to the session's current name.
-func hostSessionName(ctx context.Context, client tmuxClient) string {
-	id := hostSessionID()
+// hostSession resolves hostSessionID to the session's current name. ok is
+// false when the host session is unknown or gone; the name alone cannot say
+// so, because tmux allows a session with an empty name.
+func hostSession(ctx context.Context, client tmuxClient) (id, name string, ok bool) {
+	id = hostSessionID()
 	if id == "" {
-		return ""
+		return "", "", false
 	}
 	sessions, err := client.ListSessionsContext(ctx)
 	if err != nil {
-		return ""
+		return "", "", false
 	}
 	for _, s := range sessions {
 		if s.Id == id {
-			return s.Name
+			return id, s.Name, true
 		}
 	}
-	return ""
+	return "", "", false
 }
 
-// currentSessionName is the popup's host session, or failing that the
-// session of the first attached client.
-func currentSessionName(ctx context.Context, client tmuxClient) string {
-	if name := hostSessionName(ctx, client); name != "" {
-		return name
+// hostSessionName resolves hostSessionID to the session's current name.
+func hostSessionName(ctx context.Context, client tmuxClient) string {
+	_, name, _ := hostSession(ctx, client)
+	return name
+}
+
+// currentSession is the popup's host session, or failing that the session of
+// the first attached client. The host session is known by id; the fallback
+// only knows a name, so id is empty for it. ok is false when neither is known.
+func currentSession(ctx context.Context, client tmuxClient) (id, name string, ok bool) {
+	if id, name, ok := hostSession(ctx, client); ok {
+		return id, name, true
 	}
 	if clients, err := client.ListClients(); err == nil {
 		for _, c := range clients {
 			if c != nil && !c.ControlMode && c.Session != "" {
-				return c.Session
+				return "", c.Session, true
 			}
 		}
 	}
-	return ""
+	return "", "", false
+}
+
+// currentSessionName is the name of currentSession, empty when unknown.
+func currentSessionName(ctx context.Context, client tmuxClient) string {
+	_, name, _ := currentSession(ctx, client)
+	return name
 }

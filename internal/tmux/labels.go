@@ -40,8 +40,16 @@ func fetchSessionLabels(ctx context.Context, client tmuxClient, envFormat string
 	return labels
 }
 
+// UnnamedSessionLabel stands in for the name of a session whose name is
+// empty, which tmux allows (new-session -s ”).
+const UnnamedSessionLabel = "(no name)"
+
 func defaultLabelForSession(s *gotmux.Session) string {
-	label := fmt.Sprintf("%s: %d window", s.Name, s.Windows)
+	name := s.Name
+	if name == "" {
+		name = UnnamedSessionLabel
+	}
+	label := fmt.Sprintf("%s: %d window", name, s.Windows)
 	if s.Windows != 1 {
 		label += "s"
 	}

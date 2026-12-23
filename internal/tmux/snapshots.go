@@ -45,7 +45,7 @@ func FetchSessionsContext(ctx context.Context, socketPath string) (SessionSnapsh
 	if strings.TrimSpace(customFormat) != "" {
 		labelMap = fetchSessionLabels(ctx, client, customFormat)
 	}
-	currentName := currentSessionName(ctx, client)
+	currentID, currentName, currentKnown := currentSession(ctx, client)
 	realClients := realAttachedClients(client)
 	includeCurrent := Option(socketPath, "TMUX_POPUP_CONTROL_SWITCH_CURRENT", "@tmux-popup-control-switch-current") != ""
 	out := make([]Session, 0, len(sessions))
@@ -62,7 +62,7 @@ func FetchSessionsContext(ctx context.Context, socketPath string) (SessionSnapsh
 			Path:     s.Path,
 			Attached: len(clients) > 0,
 			Clients:  clients,
-			Current:  s.Name == currentName,
+			Current:  currentKnown && ((currentID != "" && s.Id == currentID) || (currentID == "" && s.Name == currentName)),
 			Windows:  s.Windows,
 		}
 		out = append(out, entry)

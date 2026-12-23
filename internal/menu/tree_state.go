@@ -185,7 +185,7 @@ func (s *TreeState) BuildTreeItems(input TreeItemsInput) []Item {
 	var items []Item
 	for _, sess := range input.Sessions {
 		sid := TreeSessionID(TreeSessionKey(sess))
-		items = append(items, Item{ID: sid, Label: sess.Name})
+		items = append(items, Item{ID: sid, Label: sessionDisplayName(sess)})
 
 		if !s.IsExpanded(sid) {
 			continue
@@ -230,7 +230,7 @@ func (s *TreeState) FilterTreeItems(input TreeItemsInput, query string) []Item {
 	var items []Item
 	for _, sess := range input.Sessions {
 		sid := TreeSessionID(TreeSessionKey(sess))
-		sessionMatches := treeAllWordsMatch(sess.Name, words)
+		sessionMatches := treeAllWordsMatch(sessionDisplayName(sess), words)
 
 		// Collect children that independently match (per-item matching).
 		// Match against short structured fields (Name, Title, Command)
@@ -259,7 +259,7 @@ func (s *TreeState) FilterTreeItems(input TreeItemsInput, query string) []Item {
 		// Show session if it matches or if any descendant matches.
 		// Children are only included if they independently match.
 		if sessionMatches || len(sessionChildren) > 0 {
-			items = append(items, Item{ID: sid, Label: sess.Name})
+			items = append(items, Item{ID: sid, Label: sessionDisplayName(sess)})
 			items = append(items, sessionChildren...)
 		}
 	}
