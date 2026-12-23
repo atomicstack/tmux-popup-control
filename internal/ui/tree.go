@@ -43,6 +43,7 @@ func buildTree(
 	state *menu.TreeState,
 	windowCounts map[string]int,
 	paneCounts map[string]int,
+	status treeProgramStatus,
 	style TreeStyle,
 ) *tree.Tree {
 	states := treeNodeStates{}
@@ -76,7 +77,7 @@ func buildTree(
 		if sess.Current {
 			sessionSuffix = " (current)"
 		}
-		label := fmt.Sprintf("%s%s (%d windows)%s", indicator, menu.SessionDisplayName(sess), wc, sessionSuffix)
+		label := fmt.Sprintf("%s%s (%d windows)%s%s", indicator, menu.SessionDisplayName(sess), wc, status.bySession[sess.Name], sessionSuffix)
 
 		sessionNode := tree.Root(label)
 		states[sessionNode] = isExpanded(sid)
@@ -97,7 +98,7 @@ func buildTree(
 					if pc == 1 {
 						paneWord = "pane"
 					}
-					wLabel = fmt.Sprintf("%s%s (%d %s)%s", wIndicator, wLabel, pc, paneWord, currentSuffix)
+					wLabel = fmt.Sprintf("%s%s (%d %s)%s%s", wIndicator, wLabel, pc, paneWord, status.byWindow[pk], currentSuffix)
 
 					windowNode := tree.Root(wLabel)
 					states[windowNode] = isExpanded(wid)
@@ -119,6 +120,41 @@ func buildTree(
 	style.apply(root, states)
 
 	return root
+}
+
+// treeProgramStatus holds the label suffix for each session (by name) and
+// window (by session name, NUL, window index) that has a pane which is
+// blocked, in error or working, e.g. " [1 blocked, 2 working]". A collapsed
+// row hides its panes, so the row itself has to say so.
+type treeProgramStatus struct {
+	bySession map[string]string
+	byWindow  map[string]string
+}
+
+// newTreeProgramStatus summarises the OSC 7501 program status of panes. It
+// must be given every pane, not only the ones on screen: the panes of a
+// collapsed session are exactly the ones its row speaks for.
+func newTreeProgramStatus(panes []menu.PaneEntry) treeProgramStatus {
+	sessionPanes := make(map[string][]menu.PaneEntry)
+	windowPanes := make(map[string][]menu.PaneEntry)
+	for _, p := range panes {
+		if p.ProgramState == "" {
+			continue
+		}
+		sessionPanes[p.Session] = append(sessionPanes[p.Session], p)
+		key := fmt.Sprintf("%s\x00%d", p.Session, p.WindowIdx)
+		windowPanes[key] = append(windowPanes[key], p)
+	}
+	suffixes := func(groups map[string][]menu.PaneEntry) map[string]string {
+		out := make(map[string]string, len(groups))
+		for key, group := range groups {
+			if summary := menu.ProgramStatusSummary(group); summary != "" {
+				out[key] = " " + summary
+			}
+		}
+		return out
+	}
+	return treeProgramStatus{bySession: suffixes(sessionPanes), byWindow: suffixes(windowPanes)}
 }
 
 // treeCollapse collapses the current node (or moves to parent and collapses it).
@@ -443,6 +479,7 @@ func (m *Model) renderTreeView(opts treeRenderOptions) []styledLine {
 		renderState,
 		windowCounts,
 		paneCounts,
+		newTreeProgramStatus(allPanes),
 		m.treeStyle,
 	)
 

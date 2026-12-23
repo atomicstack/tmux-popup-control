@@ -35,7 +35,7 @@ func renderTreeStyleFixture(style TreeStyle) string {
 	sessions, windows, panes, ts := treeStyleFixture()
 	windowCounts := map[string]int{"claude": 31, "work": 3, "misc": 2}
 	paneCounts := map[string]int{"work\x000": 1, "work\x001": 2, "work\x002": 1}
-	return buildTree(sessions, windows, panes, ts, windowCounts, paneCounts, style).String()
+	return buildTree(sessions, windows, panes, ts, windowCounts, paneCounts, newTreeProgramStatus(panes), style).String()
 }
 
 func TestTreeStylesRenderConnectors(t *testing.T) {

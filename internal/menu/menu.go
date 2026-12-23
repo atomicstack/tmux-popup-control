@@ -72,6 +72,10 @@ type PaneEntry struct {
 	Current   bool
 	Title     string
 	Command   string
+	// OSC 7501 program status (see tmux.Pane); empty when none is reported.
+	ProgramState string
+	ProgramKind  string
+	ProgramName  string
 }
 
 // SessionEntry represents a tmux session reference for menu loaders.

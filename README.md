@@ -91,6 +91,11 @@ list plus the env vars and tmux options that override each default.
   multi-word fuzzy filtering across the tree, and per-node live previews;
   marks the currently-attached window with a `(current)` suffix and
   singularises the pane count for single-pane windows
+- **Program status** — when a program reports its state with OSC 7501 (tmux
+  keeps it as `#{pane_program_state}`), session and window rows in the tree say
+  how many of their panes are blocked, in error or working, e.g.
+  `work (3 windows) [1 blocked, 2 working]`, so a pane waiting on you is
+  visible while its session is collapsed
 - **Tree styles** — five connector styles for the tree, set with
   `--tree-style` / `@tmux-popup-control-tree-style`; press `ctrl+t` in the
   tree to cycle through them live:
@@ -144,6 +149,10 @@ list plus the env vars and tmux options that override each default.
 - **Resize** panes (left/right/up/down)
 - **Capture** pane scrollback to file with configurable template path
   (supports tmux format variables and strftime tokens)
+- **Program status** in pane labels: a pane whose program reports OSC 7501
+  status shows it after the command, e.g. `[claude blocked (permission)]`, in
+  every pane list and in the tree; type `blocked` to filter for the panes that
+  are waiting on you
 - **Find pane by content** — type any text to list the panes, across every
   session, whose contents contain it (case-insensitive, searched live as you
   type). The preview scrolls to the match and highlights it; enter switches to
@@ -354,7 +363,7 @@ make release VERSION=0.7.0 # release a specific version tag
 | | `TMUX_POPUP_CONTROL_CLIENT` | | explicit client ID override |
 | | `TMUX_POPUP_CONTROL_COLOR_PROFILE` | | force colour profile (`ansi256`, etc.) |
 | | `TMUX_POPUP_CONTROL_PANE_FILTER` | `@tmux-popup-control-pane-filter` | tmux filter expression for pane list |
-| | `TMUX_POPUP_CONTROL_PANE_FORMAT` | `@tmux-popup-control-pane-format` | custom tmux format string for pane labels |
+| | `TMUX_POPUP_CONTROL_PANE_FORMAT` | `@tmux-popup-control-pane-format` | custom tmux format string for pane labels (replaces the default, including its program status segment) |
 | | `TMUX_POPUP_CONTROL_POPUP_BORDER_LINES` | `@tmux-popup-control-popup-border-lines` | border lines for the popup pane (`new-pane -B`, see `pane-border-lines`); unset uses tmux's default |
 | | `TMUX_POPUP_CONTROL_POPUP_BORDER_STYLE` | `@tmux-popup-control-popup-border-style` | border style for the popup pane (`new-pane -S`/`-R`); unset uses `pane-border-style`/`pane-active-border-style` |
 | | `TMUX_POPUP_CONTROL_POPUP_STYLE` | `@tmux-popup-control-popup-style` | content style for the popup pane (`new-pane -s`); unset uses `window-style` |

@@ -332,6 +332,10 @@ func PaneEntriesFromTmux(panes []tmux.Pane) []PaneEntry {
 			Current:   p.Current,
 			Title:     p.Title,
 			Command:   p.Command,
+
+			ProgramState: p.ProgramState,
+			ProgramKind:  p.ProgramKind,
+			ProgramName:  p.ProgramName,
 		})
 	}
 	return entries

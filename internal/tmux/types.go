@@ -58,6 +58,13 @@ type Pane struct {
 	Z        int
 	// Popup marks the pane running this binary's popup (see MarkPopupPane).
 	Popup bool
+	// ProgramState is what the pane's program last reported with OSC 7501:
+	// idle, working, done, blocked or error, or empty when it reports
+	// nothing. ProgramKind says why it is blocked and ProgramName is the
+	// program's own name; both are optional.
+	ProgramState string
+	ProgramKind  string
+	ProgramName  string
 }
 
 type PaneSnapshot struct {

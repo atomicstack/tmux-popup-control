@@ -233,6 +233,10 @@ func FetchPanesContext(ctx context.Context, socketPath string) (PaneSnapshot, er
 			Y:         pane.Y,
 			Z:         pane.Z,
 			Popup:     line.popup,
+
+			ProgramState: line.programState,
+			ProgramKind:  line.programKind,
+			ProgramName:  line.programName,
 		}
 		if entry.Current {
 			snapshot.CurrentID = entry.ID
@@ -344,7 +348,17 @@ type paneLine struct {
 	paneIndex   int
 	current     bool
 	popup       bool
+	// OSC 7501 program status; empty when the pane's program reports none.
+	programState string
+	programKind  string
+	programName  string
 }
+
+// paneProgramStatusFormat follows the command in the default pane label with
+// the OSC 7501 program status, e.g. " [claude blocked (permission)]", and with
+// nothing for a pane whose program reports none. It sits near the front so a
+// narrow list does not cut it off. The shape follows tmux's own tree mode.
+const paneProgramStatusFormat = "#{?pane_program_state, [#{?pane_program_name,#{pane_program_name} ,}#{pane_program_state}#{?pane_program_kind, (#{pane_program_kind}),}],}"
 
 func fetchWindowLines(ctx context.Context, socketPath string, client tmuxClient) ([]windowLine, error) {
 	filter := strings.TrimSpace(Option(socketPath, "TMUX_POPUP_CONTROL_WINDOW_FILTER", "@tmux-popup-control-window-filter"))
@@ -401,14 +415,14 @@ func fetchPaneLines(ctx context.Context, socketPath string, client tmuxClient) (
 	filter := strings.TrimSpace(Option(socketPath, "TMUX_POPUP_CONTROL_PANE_FILTER", "@tmux-popup-control-pane-filter"))
 	formatExpr := strings.TrimSpace(Option(socketPath, "TMUX_POPUP_CONTROL_PANE_FORMAT", "@tmux-popup-control-pane-format"))
 	if formatExpr == "" {
-		formatExpr = "[#{window_name}:#{pane_title}] #{pane_current_command}  [#{pane_width}x#{pane_height}] [history #{history_size}/#{history_limit}, #{history_bytes} bytes] #{?pane_active,[active],[inactive]}"
+		formatExpr = "[#{window_name}:#{pane_title}] #{pane_current_command}" + paneProgramStatusFormat + "  [#{pane_width}x#{pane_height}] [history #{history_size}/#{history_limit}, #{history_bytes} bytes] #{?pane_active,[active],[inactive]}"
 	}
 	labelFormat := fmt.Sprintf("#S:#{window_index}.#{pane_index}: %s", formatExpr)
-	format := fmt.Sprintf("#{pane_id}\t#{window_id}\t#{session_id}\t#S:#{window_index}.#{pane_index}\t%s\t#{session_name}\t#{window_name}\t#{window_index}\t#{pane_index}\t#{?pane_active&&window_active&&session_attached,1,0}\t#{?%s,1,0}", labelFormat, PopupPaneOption)
+	format := fmt.Sprintf("#{pane_id}\t#{window_id}\t#{session_id}\t#S:#{window_index}.#{pane_index}\t%s\t#{session_name}\t#{window_name}\t#{window_index}\t#{pane_index}\t#{?pane_active&&window_active&&session_attached,1,0}\t#{?%s,1,0}\t#{pane_program_state}\t#{pane_program_kind}\t#{pane_program_name}", labelFormat, PopupPaneOption)
 	listFn := func(filter, format string) ([]string, error) {
 		return client.ListPanesFormatContext(ctx, "", filter, format)
 	}
-	rows, err := fetchFormattedLines(listFn, filter, format, 11, 11)
+	rows, err := fetchFormattedLines(listFn, filter, format, 14, 11)
 	if err != nil {
 		return nil, err
 	}
@@ -419,7 +433,7 @@ func fetchPaneLines(ctx context.Context, socketPath string, client tmuxClient) (
 		if label == "" {
 			label = displayID
 		}
-		result = append(result, paneLine{
+		line := paneLine{
 			paneID:      parts[0],
 			windowID:    parts[1],
 			sessionID:   parts[2],
@@ -431,7 +445,11 @@ func fetchPaneLines(ctx context.Context, socketPath string, client tmuxClient) (
 			paneIndex:   atoiOr0(parts[8]),
 			current:     parts[9] == "1",
 			popup:       parts[10] == "1",
-		})
+		}
+		if len(parts) >= 14 {
+			line.programState, line.programKind, line.programName = parts[11], parts[12], parts[13]
+		}
+		result = append(result, line)
 	}
 	return result, nil
 }
