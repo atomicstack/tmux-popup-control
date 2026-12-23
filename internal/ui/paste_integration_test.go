@@ -23,7 +23,7 @@ func TestCommandPromptAcceptsBracketedPasteIntegration(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
-	testutil.WaitForContent(t, ctx, socket, pane, "command")
+	testutil.WaitForContent(t, ctx, socket, pane, testutil.MenuReadyMarker)
 
 	const pasted = "display-message pasted-text"
 	if err := testutil.TmuxCommand(socket, "set-buffer", "-b", "paste-test", pasted).Run(); err != nil {

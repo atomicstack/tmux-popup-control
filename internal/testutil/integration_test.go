@@ -261,7 +261,7 @@ func TestCommandMenuMoveWindowRenumber(t *testing.T) {
 	defer cancel()
 
 	// Wait for the command list to render (any command visible means it loaded).
-	WaitForContent(t, ctx, socket, pane, "command")
+	WaitForContent(t, ctx, socket, pane, MenuReadyMarker)
 
 	// Type the full command in the filter bar and execute with Enter.
 	// Use Tab to accept the autocomplete for "move-window", then type args.
@@ -361,7 +361,7 @@ func TestCommandMenuMoveWindowRenumberCurrentSession(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
 
-	WaitForContent(t, ctx, socket, pane, "command")
+	WaitForContent(t, ctx, socket, pane, MenuReadyMarker)
 
 	SendText(t, socket, pane, "move-win")
 	WaitForContent(t, ctx, socket, pane, "move-window")
@@ -722,7 +722,7 @@ func TestShowOptionsThemeColourSwatchIntegration(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	WaitForContent(t, ctx, socket, pane, "command")
+	WaitForContent(t, ctx, socket, pane, MenuReadyMarker)
 	SendText(t, socket, pane, "show-options -g display-panes-colour")
 	SendKeys(t, socket, pane, "Enter")
 	// The typed command echoes "display-panes-colour" too, so wait for the

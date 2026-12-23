@@ -24,7 +24,7 @@ func TestCommandCompletionIntegration(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
 
-	testutil.WaitForContent(t, ctx, socket, pane, "command")
+	testutil.WaitForContent(t, ctx, socket, pane, testutil.MenuReadyMarker)
 	testutil.SendText(t, socket, pane, "kill-session -t comp")
 	testutil.WaitForContent(t, ctx, socket, pane, targetSession)
 	testutil.SendKeys(t, socket, pane, "Tab")
