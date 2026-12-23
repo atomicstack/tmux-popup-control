@@ -2460,6 +2460,74 @@
         ]
       },
       {
+        "description": "run when a client's key table is changed.",
+        "name": "key-table-changed",
+        "payload": [
+          {
+            "hook_formats": [
+              "hook_client"
+            ],
+            "name": "client",
+            "optional": false,
+            "payload_type": "client"
+          },
+          {
+            "hook_formats": [
+              "hook_session",
+              "hook_session_name"
+            ],
+            "name": "session",
+            "optional": true,
+            "payload_type": "session"
+          },
+          {
+            "hook_formats": [
+              "hook_window",
+              "hook_window_name"
+            ],
+            "name": "window",
+            "optional": true,
+            "payload_type": "window"
+          },
+          {
+            "hook_formats": [
+              "hook_window_index"
+            ],
+            "name": "window_index",
+            "optional": true,
+            "payload_type": "int"
+          },
+          {
+            "hook_formats": [
+              "hook_pane"
+            ],
+            "name": "pane",
+            "optional": true,
+            "payload_type": "pane"
+          },
+          {
+            "hook_formats": [
+              "hook_key_table"
+            ],
+            "name": "key_table",
+            "optional": false,
+            "payload_type": "string"
+          },
+          {
+            "hook_formats": [
+              "hook_old_key_table"
+            ],
+            "name": "old_key_table",
+            "optional": false,
+            "payload_type": "string"
+          }
+        ],
+        "surfaces": [
+          "hook",
+          "wait-for-event"
+        ]
+      },
+      {
         "description": "run when the marked pane is set or cleared.",
         "name": "marked-pane-changed",
         "payload": [
@@ -2604,6 +2672,14 @@
           },
           {
             "hook_formats": [
+              "hook_command_line"
+            ],
+            "name": "command_line",
+            "optional": true,
+            "payload_type": "string"
+          },
+          {
+            "hook_formats": [
               "hook_command_status"
             ],
             "name": "command_status",
@@ -2677,6 +2753,14 @@
             "name": "pane",
             "optional": false,
             "payload_type": "pane"
+          },
+          {
+            "hook_formats": [
+              "hook_command_line"
+            ],
+            "name": "command_line",
+            "optional": true,
+            "payload_type": "string"
           },
           {
             "hook_formats": [
@@ -2924,6 +3008,33 @@
       {
         "description": "run when the focus exits a pane, if the focus-events option is on.",
         "name": "pane-focus-out",
+        "payload": [
+          {
+            "hook_formats": [
+              "hook_pane"
+            ],
+            "name": "pane",
+            "optional": false,
+            "payload_type": "pane"
+          },
+          {
+            "hook_formats": [
+              "hook_window",
+              "hook_window_name"
+            ],
+            "name": "window",
+            "optional": false,
+            "payload_type": "window"
+          }
+        ],
+        "surfaces": [
+          "hook",
+          "wait-for-event"
+        ]
+      },
+      {
+        "description": "run when a pane is no longer visible on any attached client.",
+        "name": "pane-invisible",
         "payload": [
           {
             "hook_formats": [
@@ -3382,6 +3493,33 @@
             "name": "new_title",
             "optional": false,
             "payload_type": "string"
+          }
+        ],
+        "surfaces": [
+          "hook",
+          "wait-for-event"
+        ]
+      },
+      {
+        "description": "run when a pane becomes visible on an attached client.",
+        "name": "pane-visible",
+        "payload": [
+          {
+            "hook_formats": [
+              "hook_pane"
+            ],
+            "name": "pane",
+            "optional": false,
+            "payload_type": "pane"
+          },
+          {
+            "hook_formats": [
+              "hook_window",
+              "hook_window_name"
+            ],
+            "name": "window",
+            "optional": false,
+            "payload_type": "window"
           }
         ],
         "surfaces": [
@@ -3968,18 +4106,11 @@
       "control-notify.c",
       "*.c"
     ],
-    "tmux_git_commit": "8f25579c5aef8d93924a20681f394e2a582fd3ad"
+    "tmux_git_commit": "f1cad95ed745eb6826e9562526b6800018235dbb"
   },
   "manpage_differences": {
     "manpage_only_options": [],
     "scope_mismatches": [
-      {
-        "manpage_scope": "server",
-        "name": "focus-follows-mouse",
-        "source_scopes": [
-          "session"
-        ]
-      },
       {
         "manpage_scope": "session",
         "name": "menu-border-lines",
@@ -4014,10 +4145,23 @@
         "source_scopes": [
           "server"
         ]
+      },
+      {
+        "manpage_scope": "pane",
+        "name": "window-pane-current-status-format",
+        "source_scopes": [
+          "window"
+        ]
+      },
+      {
+        "manpage_scope": "pane",
+        "name": "window-pane-status-format",
+        "source_scopes": [
+          "window"
+        ]
       }
     ],
     "source_only_options": [
-      "activity-action",
       "after-bind-key",
       "after-capture-pane",
       "after-copy-mode",
@@ -4056,244 +4200,28 @@
       "after-split-window",
       "after-swap-window",
       "after-unbind-key",
-      "aggressive-resize",
-      "alert-activity",
-      "alert-bell",
-      "alert-silence",
-      "allow-passthrough",
-      "allow-rename",
-      "allow-set-title",
-      "alternate-screen",
-      "assume-paste-time",
-      "automatic-rename",
-      "automatic-rename-format",
-      "base-index",
-      "bell-action",
-      "buffer-limit",
-      "clear-on-attach",
-      "client-active",
-      "client-attached",
-      "client-closed",
-      "client-created",
-      "client-dark-theme",
-      "client-detached",
-      "client-focus-in",
-      "client-focus-out",
-      "client-light-theme",
-      "client-resized",
-      "client-session-changed",
-      "clock-mode-colour",
-      "clock-mode-style",
-      "codepoint-widths",
-      "command-alias",
-      "command-error",
-      "copy-command",
-      "copy-mode-current-line-number-style",
-      "copy-mode-current-line-style",
-      "copy-mode-current-match-style",
-      "copy-mode-line-number-style",
-      "copy-mode-line-numbers",
-      "copy-mode-mark-style",
-      "copy-mode-match-style",
-      "copy-mode-position-format",
-      "copy-mode-position-style",
-      "copy-mode-selection-style",
-      "cursor-colour",
-      "cursor-style",
-      "dark-theme-black",
-      "dark-theme-blue",
-      "dark-theme-cyan",
-      "dark-theme-dark-grey",
-      "dark-theme-green",
-      "dark-theme-light-grey",
-      "dark-theme-magenta",
-      "dark-theme-red",
-      "dark-theme-white",
-      "dark-theme-yellow",
-      "default-client-command",
-      "default-command",
-      "default-shell",
-      "default-size",
-      "default-terminal",
-      "destroy-unattached",
-      "detach-on-destroy",
-      "display-panes-active-colour",
-      "display-panes-border-style",
-      "display-panes-colour",
-      "display-panes-format",
-      "display-panes-time",
-      "display-time",
-      "escape-time",
-      "exit-empty",
-      "exit-unattached",
-      "extended-keys",
-      "extended-keys-format",
-      "fill-character",
-      "focus-events",
-      "focus-follows-mouse",
-      "get-clipboard",
-      "history-file",
-      "history-limit",
-      "initial-repeat-time",
-      "input-buffer-size",
-      "key-table",
-      "light-theme-black",
-      "light-theme-blue",
-      "light-theme-cyan",
-      "light-theme-dark-grey",
-      "light-theme-green",
-      "light-theme-light-grey",
-      "light-theme-magenta",
-      "light-theme-red",
-      "light-theme-white",
-      "light-theme-yellow",
-      "lock-after-time",
-      "lock-command",
-      "main-pane-height",
-      "main-pane-width",
-      "marked-pane-changed",
-      "menu-border-lines",
-      "menu-border-style",
-      "menu-selected-style",
-      "menu-style",
-      "message-command-style",
-      "message-format",
-      "message-limit",
-      "message-line",
-      "message-style",
-      "mode-keys",
-      "mode-style",
-      "monitor-activity",
-      "monitor-bell",
-      "monitor-silence",
-      "mouse",
-      "other-pane-height",
-      "other-pane-width",
-      "pane-active-border-style",
-      "pane-activity",
-      "pane-base-index",
-      "pane-bell",
-      "pane-border-format",
-      "pane-border-indicators",
-      "pane-border-lines",
-      "pane-border-status",
-      "pane-border-style",
-      "pane-colours",
-      "pane-command-finished",
-      "pane-command-started",
-      "pane-created",
-      "pane-died",
-      "pane-exited",
-      "pane-focus-in",
-      "pane-focus-out",
-      "pane-mode-changed",
-      "pane-mode-entered",
-      "pane-mode-exited",
-      "pane-moved",
-      "pane-prompt-closed",
-      "pane-prompt-opened",
-      "pane-resized",
-      "pane-scrollbars",
-      "pane-scrollbars-position",
-      "pane-scrollbars-style",
-      "pane-scrollbars-timeout",
-      "pane-set-clipboard",
-      "pane-shell-prompt",
-      "pane-status-current-style",
-      "pane-status-style",
-      "pane-title-changed",
-      "prefix-timeout",
-      "prompt-command-cursor-colour",
-      "prompt-command-cursor-style",
-      "prompt-cursor-colour",
-      "prompt-cursor-style",
-      "prompt-history-limit",
-      "remain-on-exit",
-      "remain-on-exit-format",
-      "renumber-windows",
-      "repeat-time",
-      "scroll-on-clear",
-      "session-added-to-group",
-      "session-closed",
-      "session-created",
-      "session-removed-from-group",
-      "session-renamed",
-      "session-status-current-style",
-      "session-status-style",
-      "session-window-changed",
-      "set-clipboard",
-      "set-titles",
-      "set-titles-string",
-      "silence-action",
-      "status",
       "status-bg",
       "status-fg",
-      "status-format",
-      "status-interval",
-      "status-justify",
-      "status-keys",
-      "status-left",
-      "status-left-length",
-      "status-left-style",
-      "status-position",
-      "status-right",
-      "status-right-length",
-      "status-right-style",
-      "status-style",
-      "switch-mode-match-style",
-      "synchronize-panes",
-      "terminal-features",
-      "terminal-overrides",
-      "theme",
-      "tiled-layout-max-columns",
-      "tree-mode-border-style",
-      "tree-mode-preview-format",
-      "tree-mode-preview-style",
-      "tree-mode-selection-style",
-      "update-environment",
-      "user-keys",
-      "variation-selector-always-wide",
-      "visual-activity",
-      "visual-bell",
-      "visual-silence",
-      "window-active-style",
-      "window-closed",
-      "window-created",
-      "window-layout-changed",
-      "window-linked",
-      "window-pane-changed",
-      "window-renamed",
-      "window-resized",
-      "window-size",
-      "window-status-activity-style",
-      "window-status-bell-style",
-      "window-status-current-format",
-      "window-status-current-style",
-      "window-status-format",
-      "window-status-last-style",
-      "window-status-separator",
-      "window-status-style",
-      "window-style",
-      "window-unlinked",
-      "window-unzoomed",
-      "window-zoomed",
-      "word-separators",
-      "wrap-search",
       "xterm-keys"
     ]
   },
   "name_aliases": {
     "alias_to_canonical": {
       "clock-mode-color": "clock-mode-colour",
+      "copy-mode-cursor-color": "copy-mode-cursor-colour",
       "cursor-color": "cursor-colour",
       "display-panes-active-color": "display-panes-active-colour",
       "display-panes-color": "display-panes-colour",
       "pane-colors": "pane-colours",
+      "prompt-command-cursor-color": "prompt-command-cursor-colour",
       "prompt-cursor-color": "prompt-cursor-colour"
     },
     "canonical_to_aliases": {
       "clock-mode-colour": [
         "clock-mode-color"
+      ],
+      "copy-mode-cursor-colour": [
+        "copy-mode-cursor-color"
       ],
       "cursor-colour": [
         "cursor-color"
@@ -4307,12 +4235,51 @@
       "pane-colours": [
         "pane-colors"
       ],
+      "prompt-command-cursor-colour": [
+        "prompt-command-cursor-color"
+      ],
       "prompt-cursor-colour": [
         "prompt-cursor-color"
       ]
     }
   },
   "options": [
+    {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "expression",
+        "value": "1"
+      },
+      "description": "Width of characters with ambiguous East Asian width.",
+      "documented_scope": "server",
+      "kind": "option",
+      "name": "ambiguous-width",
+      "numeric_constraints": {
+        "maximum": "2",
+        "minimum": "1"
+      },
+      "scope": {
+        "default_inferred_scope": "server",
+        "scopes": [
+          "server"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Width of characters with ambiguous East Asian width.",
+      "syntax_name": "ambiguous-width",
+      "type": "number",
+      "value": {
+        "domain": "integer",
+        "menu": {
+          "kind": "integer"
+        },
+        "set_time_validation": "strict_numeric_range",
+        "static_checkability": "static-range"
+      }
+    },
     {
       "alternative_names": [],
       "array": false,
@@ -4397,7 +4364,7 @@
         "value": "1"
       },
       "description": "Whether to use the alternate screen and clear it when a client is attached. When disabled, tmux does not enter the alternate screen on attach so terminal content before tmux remains in scrollback.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "clear-on-attach",
       "scope": {
@@ -4428,7 +4395,7 @@
       "colour_option": false,
       "default_source": {
         "kind": "string",
-        "value": "split-pane=split-window,splitp=split-window,server-info=show-messages -JT,info=show-messages -JT,choose-window=choose-tree -w,choose-session=choose-tree -s"
+        "value": "split-pane=split-window,splitp=split-window,server-info=show-messages -JT,info=show-messages -JT,choose-window=choose-tree -w,choose-session=choose-tree -s,help=list-commands -h"
       },
       "description": "Array of command aliases. Each entry is an alias and a command separated by '='.",
       "documented_scope": "server",
@@ -4686,6 +4653,40 @@
         ],
         "set_time_validation": "none",
         "static_checkability": "dynamic"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "expression",
+        "value": "0"
+      },
+      "description": "Whether to disable output backoff for slow clients.",
+      "documented_scope": "server",
+      "kind": "option",
+      "name": "disable-backoff",
+      "scope": {
+        "default_inferred_scope": "server",
+        "scopes": [
+          "server"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Whether to disable output backoff for slow clients.",
+      "syntax_name": "disable-backoff",
+      "type": "flag",
+      "value": {
+        "domain": "flag",
+        "menu": {
+          "kind": "enum",
+          "shared_domain_ref": "flag"
+        },
+        "set_time_validation": "strict_flag",
+        "static_checkability": "static-exact",
+        "toggle_without_value": true
       }
     },
     {
@@ -5021,6 +5022,116 @@
         },
         "set_time_validation": "none",
         "static_checkability": "dynamic"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "expression",
+        "value": "64 * 1024 * 1024"
+      },
+      "description": "Maximum size of an uploaded or decoded image.",
+      "documented_scope": "server",
+      "kind": "option",
+      "name": "image-size-limit",
+      "numeric_constraints": {
+        "maximum": "UINT_MAX",
+        "minimum": "1",
+        "unit": "bytes"
+      },
+      "scope": {
+        "default_inferred_scope": "server",
+        "scopes": [
+          "server"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Maximum size of an uploaded or decoded image.",
+      "syntax_name": "image-size-limit",
+      "type": "number",
+      "value": {
+        "domain": "integer",
+        "menu": {
+          "kind": "integer"
+        },
+        "set_time_validation": "strict_numeric_range",
+        "static_checkability": "static-range"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "expression",
+        "value": "1000"
+      },
+      "description": "Maximum number of stored images.",
+      "documented_scope": "server",
+      "kind": "option",
+      "name": "image-total-count-limit",
+      "numeric_constraints": {
+        "maximum": "INT_MAX",
+        "minimum": "1"
+      },
+      "scope": {
+        "default_inferred_scope": "server",
+        "scopes": [
+          "server"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Maximum number of stored images.",
+      "syntax_name": "image-total-count-limit",
+      "type": "number",
+      "value": {
+        "domain": "integer",
+        "menu": {
+          "kind": "integer"
+        },
+        "set_time_validation": "strict_numeric_range",
+        "static_checkability": "static-range"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "expression",
+        "value": "1024 * 1024 * 1024"
+      },
+      "description": "Maximum total image pixel memory.",
+      "documented_scope": "server",
+      "kind": "option",
+      "name": "image-total-size-limit",
+      "numeric_constraints": {
+        "maximum": "UINT_MAX",
+        "minimum": "1",
+        "unit": "bytes"
+      },
+      "scope": {
+        "default_inferred_scope": "server",
+        "scopes": [
+          "server"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Maximum total image pixel memory.",
+      "syntax_name": "image-total-size-limit",
+      "type": "number",
+      "value": {
+        "domain": "integer",
+        "menu": {
+          "kind": "integer"
+        },
+        "set_time_validation": "strict_numeric_range",
+        "static_checkability": "static-range"
       }
     },
     {
@@ -5479,7 +5590,7 @@
         "value": "0"
       },
       "description": "Whether tmux should detect the terminal theme, use terminal ANSI colours, or force the light or dark theme.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "theme",
       "scope": {
@@ -5518,7 +5629,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},gray5,black}"
       },
       "description": "Dark theme colour for black.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "dark-theme-black",
       "scope": {
@@ -5555,7 +5666,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},gray90,white}"
       },
       "description": "Dark theme colour for white.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "dark-theme-white",
       "scope": {
@@ -5592,7 +5703,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},gray70,white}"
       },
       "description": "Dark theme colour for light grey.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "dark-theme-light-grey",
       "scope": {
@@ -5629,7 +5740,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},gray15,black}"
       },
       "description": "Dark theme colour for dark grey.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "dark-theme-dark-grey",
       "scope": {
@@ -5666,7 +5777,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},yellowgreen,green}"
       },
       "description": "Dark theme colour for green.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "dark-theme-green",
       "scope": {
@@ -5703,7 +5814,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},darkgoldenrod,yellow}"
       },
       "description": "Dark theme colour for yellow.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "dark-theme-yellow",
       "scope": {
@@ -5740,7 +5851,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},indianred,red}"
       },
       "description": "Dark theme colour for red.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "dark-theme-red",
       "scope": {
@@ -5777,7 +5888,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},skyblue3,blue}"
       },
       "description": "Dark theme colour for blue.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "dark-theme-blue",
       "scope": {
@@ -5814,7 +5925,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},cadetblue,cyan}"
       },
       "description": "Dark theme colour for cyan.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "dark-theme-cyan",
       "scope": {
@@ -5851,7 +5962,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},mediumpurple,magenta}"
       },
       "description": "Dark theme colour for magenta.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "dark-theme-magenta",
       "scope": {
@@ -5885,10 +5996,10 @@
       "colour_option": true,
       "default_source": {
         "kind": "string",
-        "value": "#{?#{e|>=:#{client_colours},256},gray10,black}"
+        "value": "#{?#{e|>=:#{client_colours},256},gray95,black}"
       },
       "description": "Light theme colour for black.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "light-theme-black",
       "scope": {
@@ -5922,10 +6033,10 @@
       "colour_option": true,
       "default_source": {
         "kind": "string",
-        "value": "#{?#{e|>=:#{client_colours},256},gray95,white}"
+        "value": "#{?#{e|>=:#{client_colours},256},gray10,white}"
       },
       "description": "Light theme colour for white.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "light-theme-white",
       "scope": {
@@ -5962,7 +6073,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},gray80,white}"
       },
       "description": "Light theme colour for light grey.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "light-theme-light-grey",
       "scope": {
@@ -5999,7 +6110,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},gray45,black}"
       },
       "description": "Light theme colour for dark grey.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "light-theme-dark-grey",
       "scope": {
@@ -6036,7 +6147,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},seagreen,green}"
       },
       "description": "Light theme colour for green.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "light-theme-green",
       "scope": {
@@ -6073,7 +6184,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},darkgoldenrod,yellow}"
       },
       "description": "Light theme colour for yellow.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "light-theme-yellow",
       "scope": {
@@ -6110,7 +6221,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},indianred4,red}"
       },
       "description": "Light theme colour for red.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "light-theme-red",
       "scope": {
@@ -6147,7 +6258,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},steelblue,blue}"
       },
       "description": "Light theme colour for blue.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "light-theme-blue",
       "scope": {
@@ -6184,7 +6295,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},darkcyan,cyan}"
       },
       "description": "Light theme colour for cyan.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "light-theme-cyan",
       "scope": {
@@ -6221,7 +6332,7 @@
         "value": "#{?#{e|>=:#{client_colours},256},purple4,magenta}"
       },
       "description": "Light theme colour for magenta.",
-      "documented_scope": null,
+      "documented_scope": "server",
       "kind": "option",
       "name": "light-theme-magenta",
       "scope": {
@@ -6247,6 +6358,49 @@
         ],
         "set_time_validation": "colour_parse_if_no_format_expansion",
         "static_checkability": "static-partial"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "choices": [
+        "1",
+        "2",
+        "separate"
+      ],
+      "colour_option": false,
+      "default_source": {
+        "kind": "expression",
+        "value": "UNICODE_CLUSTER_SEPARATE"
+      },
+      "description": "How to handle Unicode clusters such as Indic conjuncts: joined and one or two columns wide, or each character separately.",
+      "documented_scope": "server",
+      "kind": "option",
+      "name": "unicode-cluster-width",
+      "scope": {
+        "default_inferred_scope": "server",
+        "scopes": [
+          "server"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "How to handle Unicode clusters such as Indic conjuncts: joined and one or two columns wide, or each character separately.",
+      "syntax_name": "unicode-cluster-width",
+      "type": "choice",
+      "value": {
+        "domain": "choice",
+        "menu": {
+          "kind": "enum",
+          "values": [
+            "1",
+            "2",
+            "separate"
+          ]
+        },
+        "set_time_validation": "strict_enum",
+        "static_checkability": "static-exact",
+        "toggle_without_value": true
       }
     },
     {
@@ -6283,6 +6437,40 @@
         ],
         "set_time_validation": "none",
         "static_checkability": "dynamic"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "expression",
+        "value": "1"
+      },
+      "description": "Whether to maintain utmp records.",
+      "documented_scope": "server",
+      "kind": "option",
+      "name": "utmp",
+      "scope": {
+        "default_inferred_scope": "server",
+        "scopes": [
+          "server"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Whether to maintain utmp records.",
+      "syntax_name": "utmp",
+      "type": "flag",
+      "value": {
+        "domain": "flag",
+        "menu": {
+          "kind": "enum",
+          "shared_domain_ref": "flag"
+        },
+        "set_time_validation": "strict_flag",
+        "static_checkability": "static-exact",
+        "toggle_without_value": true
       }
     },
     {
@@ -6730,7 +6918,7 @@
         "value": "0"
       },
       "description": "Whether moving the mouse into a pane selects it.",
-      "documented_scope": "server",
+      "documented_scope": "session",
       "kind": "option",
       "name": "focus-follows-mouse",
       "scope": {
@@ -6739,7 +6927,7 @@
           "session"
         ]
       },
-      "scope_mismatch_with_manpage": true,
+      "scope_mismatch_with_manpage": false,
       "style_option": false,
       "summary": "Select panes when the mouse enters them",
       "syntax_name": "focus-follows-mouse",
@@ -7138,6 +7326,40 @@
       "colour_option": false,
       "default_source": {
         "kind": "expression",
+        "value": "0"
+      },
+      "description": "Whether to change the mouse pointer shape on terminals that support it.",
+      "documented_scope": "session",
+      "kind": "option",
+      "name": "mouse-pointer",
+      "scope": {
+        "default_inferred_scope": "session",
+        "scopes": [
+          "session"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Whether to change the mouse pointer shape on terminals that support it.",
+      "syntax_name": "mouse-pointer",
+      "type": "flag",
+      "value": {
+        "domain": "flag",
+        "menu": {
+          "kind": "enum",
+          "shared_domain_ref": "flag"
+        },
+        "set_time_validation": "strict_flag",
+        "static_checkability": "static-exact",
+        "toggle_without_value": true
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "expression",
         "value": "'b'|KEYC_CTRL"
       },
       "description": "The prefix key.",
@@ -7343,6 +7565,156 @@
         },
         "set_time_validation": "none",
         "static_checkability": "dynamic"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "choices": [
+        "off",
+        "left",
+        "right"
+      ],
+      "colour_option": false,
+      "default_source": {
+        "kind": "expression",
+        "value": "0"
+      },
+      "description": "Whether to draw a vertical status line at the left or right of the terminal.",
+      "documented_scope": "session",
+      "kind": "option",
+      "name": "side-status",
+      "scope": {
+        "default_inferred_scope": "session",
+        "scopes": [
+          "session"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Whether to draw a vertical status line at the left or right of the terminal.",
+      "syntax_name": "side-status",
+      "type": "choice",
+      "value": {
+        "domain": "choice",
+        "menu": {
+          "kind": "enum",
+          "values": [
+            "off",
+            "left",
+            "right"
+          ]
+        },
+        "set_time_validation": "strict_enum",
+        "static_checkability": "static-exact",
+        "toggle_without_value": true
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "expression",
+        "value": "OPTIONS_TABLE_SIDE_STATUS_FORMAT1"
+      },
+      "description": "Format for the side status line.",
+      "documented_scope": "session",
+      "kind": "option",
+      "name": "side-status-format",
+      "scope": {
+        "default_inferred_scope": "session",
+        "scopes": [
+          "session"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Format for the side status line.",
+      "syntax_name": "side-status-format",
+      "type": "string",
+      "value": {
+        "domain": "format_string",
+        "menu": {
+          "kind": "freeform",
+          "shared_domain_ref": "format_string"
+        },
+        "set_time_validation": "none",
+        "static_checkability": "dynamic"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "string",
+        "value": "fg=themegreen"
+      },
+      "description": "Style of the side status line.",
+      "documented_scope": "session",
+      "kind": "option",
+      "name": "side-status-style",
+      "scope": {
+        "default_inferred_scope": "session",
+        "scopes": [
+          "session"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "separator": ",",
+      "style_option": true,
+      "summary": "Style of the side status line.",
+      "syntax_name": "side-status-style",
+      "type": "string",
+      "value": {
+        "domain": "style",
+        "menu": {
+          "kind": "freeform",
+          "shared_domain_ref": "style"
+        },
+        "notes": [
+          "If the value has no #{...} expansion, tmux validates it with style_parse at set time.",
+          "If #{...} appears, validation is deferred until runtime expansion."
+        ],
+        "set_time_validation": "style_parse_if_no_format_expansion",
+        "static_checkability": "static-partial"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "expression",
+        "value": "14"
+      },
+      "description": "Width of the side status line.",
+      "documented_scope": "session",
+      "kind": "option",
+      "name": "side-status-width",
+      "numeric_constraints": {
+        "maximum": "SHRT_MAX",
+        "minimum": "1"
+      },
+      "scope": {
+        "default_inferred_scope": "session",
+        "scopes": [
+          "session"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Width of the side status line.",
+      "syntax_name": "side-status-width",
+      "type": "number",
+      "value": {
+        "domain": "integer",
+        "menu": {
+          "kind": "integer"
+        },
+        "set_time_validation": "strict_numeric_range",
+        "static_checkability": "static-range"
       }
     },
     {
@@ -8048,6 +8420,39 @@
       }
     },
     {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "string",
+        "value": "#[dim]#{?is_selected,#[reverse],}#{q/e:completion_prefix}#[default,bold,underscore]#{?is_selected,#[reverse],}#{q/e:completion_suffix}"
+      },
+      "description": "Format of each inline command prompt completion.",
+      "documented_scope": "session",
+      "kind": "option",
+      "name": "prompt-completion-format",
+      "scope": {
+        "default_inferred_scope": "session",
+        "scopes": [
+          "session"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Format of each inline command prompt completion.",
+      "syntax_name": "prompt-completion-format",
+      "type": "string",
+      "value": {
+        "domain": "format_string",
+        "menu": {
+          "kind": "freeform",
+          "shared_domain_ref": "format_string"
+        },
+        "set_time_validation": "none",
+        "static_checkability": "dynamic"
+      }
+    },
+    {
       "alternative_names": [
         "prompt-cursor-color"
       ],
@@ -8087,7 +8492,9 @@
       }
     },
     {
-      "alternative_names": [],
+      "alternative_names": [
+        "prompt-command-cursor-color"
+      ],
       "array": false,
       "colour_option": true,
       "default_source": {
@@ -8095,7 +8502,7 @@
         "value": ""
       },
       "description": "Colour of the cursor in the command prompt when in command mode, if 'status-keys' is set to 'vi'.",
-      "documented_scope": null,
+      "documented_scope": "session",
       "kind": "option",
       "name": "prompt-command-cursor-colour",
       "scope": {
@@ -8475,8 +8882,10 @@
       "kind": "option",
       "name": "word-separators",
       "scope": {
-        "default_inferred_scope": null,
-        "scopes": []
+        "default_inferred_scope": "session",
+        "scopes": [
+          "session"
+        ]
       },
       "scope_mismatch_with_manpage": false,
       "style_option": false,
@@ -8837,7 +9246,7 @@
         "value": "themered"
       },
       "description": "Colour of the active pane for 'display-panes'.",
-      "documented_scope": "session",
+      "documented_scope": "window",
       "kind": "option",
       "name": "display-panes-active-colour",
       "scope": {
@@ -8874,7 +9283,7 @@
         "value": "bg=themedarkgrey,fg=themelightgrey"
       },
       "description": "Style of the pane borders in 'display-panes'.",
-      "documented_scope": null,
+      "documented_scope": "window",
       "kind": "option",
       "name": "display-panes-border-style",
       "scope": {
@@ -8914,7 +9323,7 @@
         "value": "themeblue"
       },
       "description": "Colour of not active panes for 'display-panes'.",
-      "documented_scope": "session",
+      "documented_scope": "window",
       "kind": "option",
       "name": "display-panes-colour",
       "scope": {
@@ -8951,7 +9360,7 @@
         "value": "#[align=right]#{pane_unzoomed_width}x#{pane_unzoomed_height}"
       },
       "description": "Format of text shown by 'display-panes', expanded for each pane.",
-      "documented_scope": null,
+      "documented_scope": "window",
       "kind": "option",
       "name": "display-panes-format",
       "scope": {
@@ -8984,7 +9393,7 @@
         "value": "1000"
       },
       "description": "Time for which 'display-panes' should show pane numbers.",
-      "documented_scope": "session",
+      "documented_scope": "window",
       "kind": "option",
       "name": "display-panes-time",
       "numeric_constraints": {
@@ -9013,6 +9422,98 @@
         },
         "set_time_validation": "strict_numeric_range",
         "static_checkability": "static-range"
+      }
+    },
+    {
+      "alternative_names": [
+        "copy-mode-cursor-color"
+      ],
+      "array": false,
+      "colour_option": true,
+      "default_source": {
+        "kind": "string",
+        "value": ""
+      },
+      "description": "Colour of the cursor in copy mode.",
+      "documented_scope": "window",
+      "kind": "option",
+      "name": "copy-mode-cursor-colour",
+      "scope": {
+        "default_inferred_scope": "window",
+        "scopes": [
+          "window"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Colour of the cursor in copy mode.",
+      "syntax_name": "copy-mode-cursor-colour",
+      "type": "string",
+      "value": {
+        "domain": "colour",
+        "menu": {
+          "kind": "freeform",
+          "shared_domain_ref": "colour"
+        },
+        "notes": [
+          "If the value has no #{...} expansion, tmux validates it with style_parse_colour at set time.",
+          "If #{...} appears, validation is deferred until runtime expansion."
+        ],
+        "set_time_validation": "colour_parse_if_no_format_expansion",
+        "static_checkability": "static-partial"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "choices": [
+        "inherit",
+        "default",
+        "blinking-block",
+        "block",
+        "blinking-underline",
+        "underline",
+        "blinking-bar",
+        "bar"
+      ],
+      "colour_option": false,
+      "default_source": {
+        "kind": "expression",
+        "value": "0"
+      },
+      "description": "Style of the cursor in copy mode.",
+      "documented_scope": "window",
+      "kind": "option",
+      "name": "copy-mode-cursor-style",
+      "scope": {
+        "default_inferred_scope": "window",
+        "scopes": [
+          "window"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Style of the cursor in copy mode.",
+      "syntax_name": "copy-mode-cursor-style",
+      "type": "choice",
+      "value": {
+        "domain": "choice",
+        "menu": {
+          "kind": "enum",
+          "values": [
+            "inherit",
+            "default",
+            "blinking-block",
+            "block",
+            "blinking-underline",
+            "underline",
+            "blinking-bar",
+            "bar"
+          ]
+        },
+        "set_time_validation": "strict_enum",
+        "static_checkability": "static-exact",
+        "toggle_without_value": true
       }
     },
     {
@@ -9135,7 +9636,41 @@
       "colour_option": false,
       "default_source": {
         "kind": "string",
-        "value": "#[align=right]#{t/p:top_line_time}#{?#{e|>:#{top_line_time},0}, ,}[#{copy_position}/#{copy_position_limit}]#{?search_timed_out, (timed out),#{?search_count, (#{search_count}#{?search_count_partial,+,} results),}}"
+        "value": "xterm"
+      },
+      "description": "Format of the mouse pointer shape in copy mode.",
+      "documented_scope": "window",
+      "kind": "option",
+      "name": "copy-mode-pointer-shape",
+      "scope": {
+        "default_inferred_scope": "window",
+        "scopes": [
+          "window",
+          "pane"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Format of the mouse pointer shape in copy mode.",
+      "syntax_name": "copy-mode-pointer-shape",
+      "type": "string",
+      "value": {
+        "domain": "format_string",
+        "menu": {
+          "kind": "freeform",
+          "shared_domain_ref": "format_string"
+        },
+        "set_time_validation": "none",
+        "static_checkability": "dynamic"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "string",
+        "value": "#[align=right]#{t/p:top_line_time}#{?#{e|>:#{top_line_time},0}, ,}[#{copy_position}/#{copy_position_limit}]#{?search_timed_out, (timed out),#{?search_count_present, (#{?#{==:#{search_count},0},0 matches,#{?search_count_partial,#{search_count}+ matches,#{?#{==:#{search_count},1},1 of 1 match,#{?search_count_current,#{search_count_current} of #{search_count} matches,#{search_count} matches}}}}),}}"
       },
       "description": "Format of the position indicator in copy mode.",
       "documented_scope": "window",
@@ -9248,7 +9783,7 @@
         "value": "fg=themeyellow"
       },
       "description": "Style of current line number in copy mode.",
-      "documented_scope": null,
+      "documented_scope": "window",
       "kind": "option",
       "name": "copy-mode-current-line-number-style",
       "scope": {
@@ -9286,7 +9821,7 @@
         "value": "default"
       },
       "description": "Style of the line containing the cursor in copy mode.",
-      "documented_scope": null,
+      "documented_scope": "window",
       "kind": "option",
       "name": "copy-mode-current-line-style",
       "scope": {
@@ -9324,7 +9859,7 @@
         "value": "fg=themelightgrey,dim"
       },
       "description": "Style of line numbers in copy mode.",
-      "documented_scope": null,
+      "documented_scope": "window",
       "kind": "option",
       "name": "copy-mode-line-number-style",
       "scope": {
@@ -9369,7 +9904,7 @@
         "value": "0"
       },
       "description": "Line number mode in copy mode.",
-      "documented_scope": null,
+      "documented_scope": "window",
       "kind": "option",
       "name": "copy-mode-line-numbers",
       "scope": {
@@ -9396,6 +9931,40 @@
           ]
         },
         "set_time_validation": "strict_enum",
+        "static_checkability": "static-exact",
+        "toggle_without_value": true
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "expression",
+        "value": "0"
+      },
+      "description": "Keep the cursor column when moving vertically in copy mode.",
+      "documented_scope": "window",
+      "kind": "option",
+      "name": "copy-mode-keep-column",
+      "scope": {
+        "default_inferred_scope": "window",
+        "scopes": [
+          "window"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Keep the cursor column when moving vertically in copy mode.",
+      "syntax_name": "copy-mode-keep-column",
+      "type": "flag",
+      "value": {
+        "domain": "flag",
+        "menu": {
+          "kind": "enum",
+          "shared_domain_ref": "flag"
+        },
+        "set_time_validation": "strict_flag",
         "static_checkability": "static-exact",
         "toggle_without_value": true
       }
@@ -10069,6 +10638,49 @@
       }
     },
     {
+      "alternative_names": [],
+      "array": false,
+      "choices": [
+        "joined",
+        "separate",
+        "separate-active"
+      ],
+      "colour_option": false,
+      "default_source": {
+        "kind": "expression",
+        "value": "PANE_BORDER_TYPE_JOINED"
+      },
+      "description": "How pane borders are drawn: 'joined' shares borders between adjacent panes, 'separate' draws a full border around each pane, 'separate-active' uses the same layout but only draws the border around the active pane.",
+      "documented_scope": "window",
+      "kind": "option",
+      "name": "pane-border-type",
+      "scope": {
+        "default_inferred_scope": "window",
+        "scopes": [
+          "window"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "How pane borders are drawn: 'joined' shares borders between adjacent panes, 'separate' draws a full border around each pane, 'separate-active' uses the same layout but only draws the border around the active pane.",
+      "syntax_name": "pane-border-type",
+      "type": "choice",
+      "value": {
+        "domain": "choice",
+        "menu": {
+          "kind": "enum",
+          "values": [
+            "joined",
+            "separate",
+            "separate-active"
+          ]
+        },
+        "set_time_validation": "strict_enum",
+        "static_checkability": "static-exact",
+        "toggle_without_value": true
+      }
+    },
+    {
       "alternative_names": [
         "pane-colors"
       ],
@@ -10161,7 +10773,7 @@
         "value": "500"
       },
       "description": "Time before modal and auto-hide pane scrollbars disappear.",
-      "documented_scope": null,
+      "documented_scope": "window",
       "kind": "option",
       "name": "pane-scrollbars-timeout",
       "numeric_constraints": {
@@ -10267,6 +10879,40 @@
         "set_time_validation": "strict_enum",
         "static_checkability": "static-exact",
         "toggle_without_value": true
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "string",
+        "value": "#{?#{&&:#{border_side},#{||:#{==:#{mouse_location},Border},#{==:#{mouse_location},SideStatusBorder}}},#{?#{&&:#{pane_floating_flag},#{==:#{border_side},Top}},fleur,#{?#{||:#{==:#{border_side},Left},#{==:#{border_side},Right}},sb_h_double_arrow,sb_v_double_arrow}},#{?#{&&:#{==:#{mouse_location},Pane},#{&&:#{mouse_meta},#{pane_floating_flag}}},fleur,left_ptr}}"
+      },
+      "description": "Format of the mouse pointer shape.",
+      "documented_scope": "window",
+      "kind": "option",
+      "name": "pointer-shape",
+      "scope": {
+        "default_inferred_scope": "window",
+        "scopes": [
+          "window",
+          "pane"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Format of the mouse pointer shape.",
+      "syntax_name": "pointer-shape",
+      "type": "string",
+      "value": {
+        "domain": "format_string",
+        "menu": {
+          "kind": "freeform",
+          "shared_domain_ref": "format_string"
+        },
+        "set_time_validation": "none",
+        "static_checkability": "dynamic"
       }
     },
     {
@@ -10395,7 +11041,7 @@
         "value": "bg=cyan fg=black"
       },
       "description": "Style of matched characters in switch mode.",
-      "documented_scope": null,
+      "documented_scope": "pane",
       "kind": "option",
       "name": "switch-mode-match-style",
       "scope": {
@@ -10466,6 +11112,42 @@
       "colour_option": false,
       "default_source": {
         "kind": "expression",
+        "value": "1"
+      },
+      "description": "Minimum number of columns in the 'tiled' layout. ",
+      "documented_scope": "window",
+      "kind": "option",
+      "name": "tiled-layout-min-columns",
+      "numeric_constraints": {
+        "maximum": "USHRT_MAX",
+        "minimum": "1"
+      },
+      "scope": {
+        "default_inferred_scope": "window",
+        "scopes": [
+          "window"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Minimum number of columns in the 'tiled' layout. ",
+      "syntax_name": "tiled-layout-min-columns",
+      "type": "number",
+      "value": {
+        "domain": "integer",
+        "menu": {
+          "kind": "integer"
+        },
+        "set_time_validation": "strict_numeric_range",
+        "static_checkability": "static-range"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "expression",
         "value": "0"
       },
       "description": "Maximum number of columns in the 'tiled' layout. A value of 0 means no limit.",
@@ -10508,7 +11190,7 @@
         "value": "bg=themedarkgrey,fg=themelightgrey"
       },
       "description": "Style of borders in tree mode.",
-      "documented_scope": null,
+      "documented_scope": "window",
       "kind": "option",
       "name": "tree-mode-border-style",
       "scope": {
@@ -10546,7 +11228,7 @@
         "value": "#{?pane_format,#{pane_index}:#{pane_title},#{window_index}:#{window_name}}"
       },
       "description": "Format of the preview indicator in tree mode.",
-      "documented_scope": null,
+      "documented_scope": "window",
       "kind": "option",
       "name": "tree-mode-preview-format",
       "scope": {
@@ -10580,7 +11262,7 @@
         "value": "fg=#{?#{||:#{&&:#{pane_format},#{pane_active}},#{&&:#{window_format},#{window_active}}},themered,themeblue}"
       },
       "description": "Style of preview indicator in tree mode.",
-      "documented_scope": null,
+      "documented_scope": "window",
       "kind": "option",
       "name": "tree-mode-preview-style",
       "scope": {
@@ -10618,7 +11300,7 @@
         "value": "#{E:mode-style}"
       },
       "description": "Style of the selected line in tree mode.",
-      "documented_scope": null,
+      "documented_scope": "window",
       "kind": "option",
       "name": "tree-mode-selection-style",
       "scope": {
@@ -10692,10 +11374,42 @@
       "colour_option": false,
       "default_source": {
         "kind": "string",
+        "value": ""
+      },
+      "description": "Default command to run in new panes. If set, overrides 'default-command'.",
+      "documented_scope": "window",
+      "kind": "option",
+      "name": "window-default-command",
+      "scope": {
+        "default_inferred_scope": "window",
+        "scopes": [
+          "window"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "style_option": false,
+      "summary": "Default command to run in new panes. If set, overrides 'default-command'.",
+      "syntax_name": "window-default-command",
+      "type": "string",
+      "value": {
+        "domain": "string",
+        "menu": {
+          "kind": "freeform"
+        },
+        "set_time_validation": "none",
+        "static_checkability": "dynamic"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": false,
+      "colour_option": false,
+      "default_source": {
+        "kind": "string",
         "value": "#P:[#T]#{?pane_flags,#{pane_flags}, }"
       },
       "description": "Format of the current window pane in the status line.",
-      "documented_scope": null,
+      "documented_scope": "pane",
       "kind": "option",
       "name": "window-pane-current-status-format",
       "scope": {
@@ -10704,7 +11418,7 @@
           "window"
         ]
       },
-      "scope_mismatch_with_manpage": false,
+      "scope_mismatch_with_manpage": true,
       "style_option": false,
       "summary": "Format of the current window pane in the status line.",
       "syntax_name": "window-pane-current-status-format",
@@ -10728,7 +11442,7 @@
         "value": "#P:[#T]#{?pane_flags,#{pane_flags}, }"
       },
       "description": "Format of window panes in the status line, except the current pane.",
-      "documented_scope": null,
+      "documented_scope": "pane",
       "kind": "option",
       "name": "window-pane-status-format",
       "scope": {
@@ -10737,7 +11451,7 @@
           "window"
         ]
       },
-      "scope_mismatch_with_manpage": false,
+      "scope_mismatch_with_manpage": true,
       "style_option": false,
       "summary": "Format of window panes in the status line, except the current pane.",
       "syntax_name": "window-pane-status-format",
@@ -12996,6 +13710,39 @@
       "alternative_names": [],
       "array": true,
       "colour_option": false,
+      "description": "Run when a client's key table is changed.",
+      "documented_scope": null,
+      "kind": "hook",
+      "name": "key-table-changed",
+      "scope": {
+        "default_inferred_scope": "session",
+        "scopes": [
+          "session"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "separator": "",
+      "style_option": false,
+      "summary": "Run when a client's key table is changed.",
+      "syntax_name": "key-table-changed[]",
+      "type": "command",
+      "value": {
+        "domain": "tmux_command",
+        "menu": {
+          "kind": "freeform",
+          "shared_domain_ref": "tmux_command"
+        },
+        "notes": [
+          "Hook arrays store tmux command strings."
+        ],
+        "set_time_validation": "strict_command_parse",
+        "static_checkability": "dynamic"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": true,
+      "colour_option": false,
       "description": "Run when the marked pane is set or cleared.",
       "documented_scope": null,
       "kind": "hook",
@@ -13339,6 +14086,40 @@
       "alternative_names": [],
       "array": true,
       "colour_option": false,
+      "description": "Run when a pane is no longer visible on any attached client.",
+      "documented_scope": null,
+      "kind": "hook",
+      "name": "pane-invisible",
+      "scope": {
+        "default_inferred_scope": "window",
+        "scopes": [
+          "window",
+          "pane"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "separator": "",
+      "style_option": false,
+      "summary": "Run when a pane is no longer visible on any attached client.",
+      "syntax_name": "pane-invisible[]",
+      "type": "command",
+      "value": {
+        "domain": "tmux_command",
+        "menu": {
+          "kind": "freeform",
+          "shared_domain_ref": "tmux_command"
+        },
+        "notes": [
+          "Hook arrays store tmux command strings."
+        ],
+        "set_time_validation": "strict_command_parse",
+        "static_checkability": "dynamic"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": true,
+      "colour_option": false,
       "description": "Run when a pane changes mode.",
       "documented_scope": null,
       "kind": "hook",
@@ -13673,6 +14454,40 @@
         "notes": [
           "Hook arrays store tmux command strings.",
           "Values are parsed immediately by the tmux command parser."
+        ],
+        "set_time_validation": "strict_command_parse",
+        "static_checkability": "dynamic"
+      }
+    },
+    {
+      "alternative_names": [],
+      "array": true,
+      "colour_option": false,
+      "description": "Run when a pane becomes visible on an attached client.",
+      "documented_scope": null,
+      "kind": "hook",
+      "name": "pane-visible",
+      "scope": {
+        "default_inferred_scope": "window",
+        "scopes": [
+          "window",
+          "pane"
+        ]
+      },
+      "scope_mismatch_with_manpage": false,
+      "separator": "",
+      "style_option": false,
+      "summary": "Run when a pane becomes visible on an attached client.",
+      "syntax_name": "pane-visible[]",
+      "type": "command",
+      "value": {
+        "domain": "tmux_command",
+        "menu": {
+          "kind": "freeform",
+          "shared_domain_ref": "tmux_command"
+        },
+        "notes": [
+          "Hook arrays store tmux command strings."
         ],
         "set_time_validation": "strict_command_parse",
         "static_checkability": "dynamic"
@@ -14887,6 +15702,14 @@
           "value_type": "string"
         },
         {
+          "name": "alternate_saved_height",
+          "value_type": "string"
+        },
+        {
+          "name": "alternate_saved_width",
+          "value_type": "string"
+        },
+        {
           "name": "alternate_saved_x",
           "value_type": "string"
         },
@@ -14920,6 +15743,10 @@
         },
         {
           "name": "buffer_size",
+          "value_type": "string"
+        },
+        {
+          "name": "client_active_theme",
           "value_type": "string"
         },
         {
@@ -14972,6 +15799,10 @@
         },
         {
           "name": "client_name",
+          "value_type": "string"
+        },
+        {
+          "name": "client_pending",
           "value_type": "string"
         },
         {
@@ -15091,6 +15922,10 @@
           "value_type": "string"
         },
         {
+          "name": "history_scrolled",
+          "value_type": "string"
+        },
+        {
           "name": "history_size",
           "value_type": "string"
         },
@@ -15100,6 +15935,10 @@
         },
         {
           "name": "host_short",
+          "value_type": "string"
+        },
+        {
+          "name": "image_support",
           "value_type": "string"
         },
         {
@@ -15116,6 +15955,14 @@
         },
         {
           "name": "last_window_index",
+          "value_type": "string"
+        },
+        {
+          "name": "mouse_absolute_x",
+          "value_type": "string"
+        },
+        {
+          "name": "mouse_absolute_y",
           "value_type": "string"
         },
         {
@@ -15217,6 +16064,10 @@
         {
           "name": "pane_command_end_time",
           "value_type": "time"
+        },
+        {
+          "name": "pane_command_line",
+          "value_type": "string"
         },
         {
           "name": "pane_command_running",
@@ -15359,6 +16210,22 @@
           "value_type": "string"
         },
         {
+          "name": "pane_program_kind",
+          "value_type": "string"
+        },
+        {
+          "name": "pane_program_message",
+          "value_type": "string"
+        },
+        {
+          "name": "pane_program_name",
+          "value_type": "string"
+        },
+        {
+          "name": "pane_program_state",
+          "value_type": "string"
+        },
+        {
           "name": "pane_right",
           "value_type": "string"
         },
@@ -15408,6 +16275,10 @@
         },
         {
           "name": "pane_unzoomed_width",
+          "value_type": "string"
+        },
+        {
+          "name": "pane_visible",
           "value_type": "string"
         },
         {
@@ -15822,6 +16693,21 @@
         "KPEnter",
         "KP0",
         "KP.",
+        "MouseMoveSideStatus",
+        "MouseMoveSideStatusLeft",
+        "MouseMoveSideStatusRight",
+        "MouseMoveSideStatusDefault",
+        "MouseMoveSideStatusBorder",
+        "MouseMoveSideStatusControl0",
+        "MouseMoveSideStatusControl1",
+        "MouseMoveSideStatusControl2",
+        "MouseMoveSideStatusControl3",
+        "MouseMoveSideStatusControl4",
+        "MouseMoveSideStatusControl5",
+        "MouseMoveSideStatusControl6",
+        "MouseMoveSideStatusControl7",
+        "MouseMoveSideStatusControl8",
+        "MouseMoveSideStatusControl9",
         "MouseDown1",
         "MouseDown2",
         "MouseDown3",
@@ -15974,15 +16860,20 @@
       "bpaste",
       "ccolour",
       "clipboard",
-      "hyperlinks",
       "cstyle",
+      "ecmasgr",
       "extkeys",
       "focus",
+      "hyperlinks",
       "ignorefkeys",
+      "imagescroll",
+      "kittygraphics",
       "margins",
       "mouse",
       "osc7",
       "overline",
+      "programstatus",
+      "pointer",
       "progressbar",
       "rectfill",
       "RGB",
@@ -16187,6 +17078,10 @@
         "value_type": "string"
       },
       {
+        "name": "Esgr",
+        "value_type": "flag"
+      },
+      {
         "name": "fsl",
         "value_type": "string"
       },
@@ -16229,6 +17124,10 @@
       {
         "name": "invis",
         "value_type": "string"
+      },
+      {
+        "name": "Iscrl",
+        "value_type": "flag"
       },
       {
         "name": "kcbt",
@@ -16783,6 +17682,10 @@
         "value_type": "string"
       },
       {
+        "name": "ncv",
+        "value_type": "number"
+      },
+      {
         "name": "Nobr",
         "value_type": "string"
       },
@@ -16904,6 +17807,10 @@
       },
       {
         "name": "Spb",
+        "value_type": "string"
+      },
+      {
+        "name": "Spt",
         "value_type": "string"
       },
       {
@@ -17327,7 +18234,7 @@
             "maximum": 1,
             "minimum": 0
           },
-          "usage": "choose-buffer [-kNrZ] [-F format] [-f filter] [-K key-format] [-O sort-order] [-t target-pane] [template]"
+          "usage": "choose-buffer [-kNryZ] [-F format] [-f filter] [-K key-format] [-O sort-order] [-t target-pane] [template]"
         },
         {
           "after_hook_name": null,
@@ -17413,12 +18320,12 @@
             "maximum": 1,
             "minimum": 0
           },
-          "usage": "choose-client [-hikNrZ] [-F format] [-f filter] [-K key-format] [-O sort-order] [-t target-pane] [template]"
+          "usage": "choose-client [-hikNryZ] [-F format] [-f filter] [-K key-format] [-O sort-order] [-t target-pane] [template]"
         },
         {
           "after_hook_name": null,
           "alias": null,
-          "argument_template": "F:f:GhK:kNO:rst:wyZ",
+          "argument_template": "F:f:GhiK:kNO:rst:wyZ",
           "description": "choose a session, window, or pane",
           "flags": [
             {
@@ -17442,6 +18349,12 @@
             {
               "description": "hide the pane containing the mode",
               "name": "-h",
+              "value_mode": "none",
+              "value_name": null
+            },
+            {
+              "description": "start with session, window and pane information instead of the preview",
+              "name": "-i",
               "value_mode": "none",
               "value_name": null
             },
@@ -17511,12 +18424,12 @@
             "maximum": 1,
             "minimum": 0
           },
-          "usage": "choose-tree [-GhkNrswZ] [-F format] [-f filter] [-K key-format] [-O sort-order] [-t target-pane] [template]"
+          "usage": "choose-tree [-GhikNrswyZ] [-F format] [-f filter] [-K key-format] [-O sort-order] [-t target-pane] [template]"
         },
         {
           "after_hook_name": null,
           "alias": "clearhist",
-          "argument_template": "Ht:",
+          "argument_template": "Hl::t:",
           "description": "clear pane history",
           "flags": [
             {
@@ -17524,6 +18437,12 @@
               "name": "-H",
               "value_mode": "none",
               "value_name": null
+            },
+            {
+              "description": "clear the screen, keeping lines through the cursor at the top (default one, zero clears all)",
+              "name": "-l",
+              "value_mode": "optional",
+              "value_name": "lines"
             },
             {
               "description": "target pane",
@@ -17537,7 +18456,7 @@
             "maximum": 0,
             "minimum": 0
           },
-          "usage": "clear-history [-H] [-t target-pane]"
+          "usage": "clear-history [-H] [-l [lines]] [-t target-pane]"
         },
         {
           "after_hook_name": null,
@@ -17849,7 +18768,7 @@
             "maximum": 0,
             "minimum": 0
           },
-          "usage": "customize-mode [-kNZ] [-F format] [-f filter] [-t target-pane]"
+          "usage": "customize-mode [-kNyZ] [-F format] [-f filter] [-t target-pane]"
         },
         {
           "after_hook_name": null,
@@ -18090,7 +19009,7 @@
         {
           "after_hook_name": "after-display-panes",
           "alias": "displayp",
-          "argument_template": "d:kNs:t:Z",
+          "argument_template": "d:kNPs:t:Z",
           "description": "show pane numbers briefly",
           "flags": [
             {
@@ -18108,6 +19027,12 @@
             {
               "description": "ignore keys; wait for delay",
               "name": "-N",
+              "value_mode": "none",
+              "value_name": null
+            },
+            {
+              "description": "print the selected pane ID; do not select it unless a template is given",
+              "name": "-P",
               "value_mode": "none",
               "value_name": null
             },
@@ -18135,7 +19060,7 @@
             "maximum": 1,
             "minimum": 0
           },
-          "usage": "display-panes [-kNZ] [-d duration] [-s source-window] [-t target-pane] [template]"
+          "usage": "display-panes [-kNPZ] [-d duration] [-s source-window] [-t target-pane] [template]"
         },
         {
           "after_hook_name": null,
@@ -18358,9 +19283,15 @@
         {
           "after_hook_name": null,
           "alias": "joinp",
-          "argument_template": "bdfhvp:l:s:t:",
-          "description": "move a pane into a split",
+          "argument_template": "Abdfhl:p:s:t:vWx:X:y:Y:",
+          "description": "move a pane into a split or float it in the target window",
           "flags": [
+            {
+              "description": "keep the floating pane above ordinary floating and zoomed panes",
+              "name": "-A",
+              "value_mode": "none",
+              "value_name": null
+            },
             {
               "description": "place source before target",
               "name": "-b",
@@ -18386,22 +19317,16 @@
               "value_name": null
             },
             {
-              "description": "split vertically",
-              "name": "-v",
-              "value_mode": "none",
-              "value_name": null
+              "description": "new pane size",
+              "name": "-l",
+              "value_mode": "required",
+              "value_name": "size"
             },
             {
               "description": "set the pane size as a percentage",
               "name": "-p",
               "value_mode": "required",
               "value_name": "percentage"
-            },
-            {
-              "description": "new pane size",
-              "name": "-l",
-              "value_mode": "required",
-              "value_name": "size"
             },
             {
               "description": "source pane",
@@ -18414,6 +19339,42 @@
               "name": "-t",
               "value_mode": "required",
               "value_name": "dst-pane"
+            },
+            {
+              "description": "split vertically",
+              "name": "-v",
+              "value_mode": "none",
+              "value_name": null
+            },
+            {
+              "description": "move the source into the target window as a floating pane",
+              "name": "-W",
+              "value_mode": "none",
+              "value_name": null
+            },
+            {
+              "description": "set the floating pane width",
+              "name": "-x",
+              "value_mode": "required",
+              "value_name": "width"
+            },
+            {
+              "description": "set the floating pane horizontal position",
+              "name": "-X",
+              "value_mode": "required",
+              "value_name": "x-position"
+            },
+            {
+              "description": "set the floating pane height",
+              "name": "-y",
+              "value_mode": "required",
+              "value_name": "height"
+            },
+            {
+              "description": "set the floating pane vertical position",
+              "name": "-Y",
+              "value_mode": "required",
+              "value_name": "y-position"
             }
           ],
           "name": "join-pane",
@@ -18421,7 +19382,7 @@
             "maximum": 0,
             "minimum": 0
           },
-          "usage": "join-pane [-bdfhv] [-l size] [-s src-pane] [-t dst-pane]"
+          "usage": "join-pane [-AbdfhvW] [-l size] [-s src-pane] [-t dst-pane] [-x width] [-y height] [-X x-position] [-Y y-position]"
         },
         {
           "after_hook_name": "after-kill-pane",
@@ -18688,7 +19649,7 @@
             "maximum": 0,
             "minimum": 0
           },
-          "usage": "list-buffers [-F format] [-f filter] [-O order]"
+          "usage": "list-buffers [-r] [-F format] [-f filter] [-O order]"
         },
         {
           "after_hook_name": "after-list-clients",
@@ -18732,12 +19693,12 @@
             "maximum": 0,
             "minimum": 0
           },
-          "usage": "list-clients [-F format] [-f filter] [-O order][-t target-session]"
+          "usage": "list-clients [-r] [-F format] [-f filter] [-O order] [-t target-session]"
         },
         {
           "after_hook_name": null,
           "alias": "lscm",
-          "argument_template": "F:",
+          "argument_template": "F:h",
           "description": "list command syntax",
           "flags": [
             {
@@ -18745,6 +19706,12 @@
               "name": "-F",
               "value_mode": "required",
               "value_name": "format"
+            },
+            {
+              "description": "show command names and descriptions; twice includes syntax",
+              "name": "-h",
+              "value_mode": "none",
+              "value_name": null
             }
           ],
           "name": "list-commands",
@@ -18752,7 +19719,7 @@
             "maximum": 1,
             "minimum": 0
           },
-          "usage": "list-commands [-F format] [command]"
+          "usage": "list-commands [-h] [-F format] [command]"
         },
         {
           "after_hook_name": "after-list-keys",
@@ -18814,7 +19781,7 @@
             "maximum": 1,
             "minimum": 0
           },
-          "usage": "list-keys [-1aNr] [-F format] [-O order] [-P prefix-string][-T key-table] [key]"
+          "usage": "list-keys [-1aNr] [-F format] [-O order] [-P prefix-string] [-T key-table] [key]"
         },
         {
           "after_hook_name": "after-list-panes",
@@ -18870,7 +19837,7 @@
             "maximum": 0,
             "minimum": 0
           },
-          "usage": "list-panes [-asr] [-F format] [-f filter] [-O order][-t target-window]"
+          "usage": "list-panes [-asr] [-F format] [-f filter] [-O order] [-t target-window]"
         },
         {
           "after_hook_name": "after-list-sessions",
@@ -18958,7 +19925,7 @@
             "maximum": 0,
             "minimum": 0
           },
-          "usage": "list-windows [-ar] [-F format] [-f filter] [-O order][-t target-session]"
+          "usage": "list-windows [-ar] [-F format] [-f filter] [-O order] [-t target-session]"
         },
         {
           "after_hook_name": "after-load-buffer",
@@ -18990,7 +19957,7 @@
             "maximum": 1,
             "minimum": 1
           },
-          "usage": "load-buffer [-b buffer-name] [-t target-client] path"
+          "usage": "load-buffer [-w] [-b buffer-name] [-t target-client] path"
         },
         {
           "after_hook_name": null,
@@ -19048,9 +20015,15 @@
         {
           "after_hook_name": null,
           "alias": "movep",
-          "argument_template": "bdD::fhMvl:L::P:R::s:t:U::X:Y:z:",
-          "description": "move a pane into a split",
+          "argument_template": "AbdD::fhl:L::MP:R::s:t:U::vWx:X:y:Y:z:",
+          "description": "move a pane into a split or float it, or reposition a floating pane",
           "flags": [
+            {
+              "description": "keep the floating pane above ordinary floating and zoomed panes",
+              "name": "-A",
+              "value_mode": "none",
+              "value_name": null
+            },
             {
               "description": "place source before target",
               "name": "-b",
@@ -19082,18 +20055,6 @@
               "value_name": null
             },
             {
-              "description": "begin a mouse drag",
-              "name": "-M",
-              "value_mode": "none",
-              "value_name": null
-            },
-            {
-              "description": "split vertically",
-              "name": "-v",
-              "value_mode": "none",
-              "value_name": null
-            },
-            {
               "description": "new pane size",
               "name": "-l",
               "value_mode": "required",
@@ -19104,6 +20065,12 @@
               "name": "-L",
               "value_mode": "optional",
               "value_name": "columns"
+            },
+            {
+              "description": "begin a mouse drag",
+              "name": "-M",
+              "value_mode": "none",
+              "value_name": null
             },
             {
               "description": "move the floating pane to a named position",
@@ -19136,10 +20103,34 @@
               "value_name": "lines"
             },
             {
+              "description": "split vertically",
+              "name": "-v",
+              "value_mode": "none",
+              "value_name": null
+            },
+            {
+              "description": "move the source into the target window as a floating pane",
+              "name": "-W",
+              "value_mode": "none",
+              "value_name": null
+            },
+            {
+              "description": "set the floating pane width",
+              "name": "-x",
+              "value_mode": "required",
+              "value_name": "width"
+            },
+            {
               "description": "set the floating pane horizontal position",
               "name": "-X",
               "value_mode": "required",
               "value_name": "x-position"
+            },
+            {
+              "description": "set the floating pane height",
+              "name": "-y",
+              "value_mode": "required",
+              "value_name": "height"
             },
             {
               "description": "set the floating pane vertical position",
@@ -19159,7 +20150,7 @@
             "maximum": 0,
             "minimum": 0
           },
-          "usage": "move-pane [-bdfhMv] [-D lines] [-l size] [-L columns] [-P position] [-R columns] [-s src-pane] [-t dst-pane] [-U lines] [-X x-position] [-Y y-position] [-z z-index]"
+          "usage": "move-pane [-AbdfhMvW] [-D lines] [-l size] [-L columns] [-P position] [-R columns] [-s src-pane] [-t dst-pane] [-U lines] [-x width] [-y height] [-X x-position] [-Y y-position] [-z z-index]"
         },
         {
           "after_hook_name": null,
@@ -19224,7 +20215,7 @@
           "description": "create a new floating pane",
           "flags": [
             {
-              "description": "keep the floating pane visible above a zoomed pane",
+              "description": "keep the floating pane above ordinary floating and zoomed panes",
               "name": "-A",
               "value_mode": "none",
               "value_name": null
@@ -19433,7 +20424,7 @@
             "maximum": -1,
             "minimum": 0
           },
-          "usage": "new-pane [-AbCDefhIkKLMOPvWZ] [-B border-lines] [-c start-directory] [-e environment] [-F format] [-l size] [-m message] [-p percentage] [-s style] [-S active-border-style] [-R inactive-border-style] [-T title] [-x width] [-y height] [-X x-position] [-Y y-position] [-t target-pane] [shell-command [argument ...]]"
+          "usage": "new-pane [-AbCDdEfhIkKLMOPvWZ] [-B border-lines] [-c start-directory] [-e environment] [-F format] [-l size] [-m message] [-p percentage] [-s style] [-S active-border-style] [-R inactive-border-style] [-T title] [-x width] [-y height] [-X x-position] [-Y y-position] [-t target-pane] [shell-command [argument ...]]"
         },
         {
           "after_hook_name": "after-new-session",
@@ -19814,7 +20805,7 @@
         {
           "after_hook_name": "after-refresh-client",
           "alias": "refresh",
-          "argument_template": "A:B:cC:Df:r:F:lLRSt:U",
+          "argument_template": "A:B:cC:Df:r:F:lLqRSt:U",
           "description": "refresh or control a client",
           "flags": [
             {
@@ -19878,6 +20869,12 @@
               "value_name": null
             },
             {
+              "description": "query the client terminal for its size",
+              "name": "-q",
+              "value_mode": "none",
+              "value_name": null
+            },
+            {
               "description": "scroll viewport right",
               "name": "-R",
               "value_mode": "none",
@@ -19907,14 +20904,20 @@
             "maximum": 1,
             "minimum": 0
           },
-          "usage": "refresh-client [-cDlLRSU] [-A pane:state] [-B name:what:format] [-C XxY] [-f flags] [-r pane:report] [-t target-client] [adjustment]"
+          "usage": "refresh-client [-cDlLqRSU] [-A pane:state] [-B name:what:format] [-C XxY] [-f flags] [-r pane:report] [-t target-client] [adjustment]"
         },
         {
           "after_hook_name": "after-rename-session",
           "alias": "rename",
-          "argument_template": "t:",
+          "argument_template": "nt:",
           "description": "rename a session",
           "flags": [
+            {
+              "description": "use the session name without format expansion",
+              "name": "-n",
+              "value_mode": "none",
+              "value_name": null
+            },
             {
               "description": "target session",
               "name": "-t",
@@ -19927,14 +20930,20 @@
             "maximum": 1,
             "minimum": 1
           },
-          "usage": "rename-session [-t target-session] new-name"
+          "usage": "rename-session [-n] [-t target-session] new-name"
         },
         {
           "after_hook_name": "after-rename-window",
           "alias": "renamew",
-          "argument_template": "t:",
+          "argument_template": "nt:",
           "description": "rename a window",
           "flags": [
+            {
+              "description": "use the window name without format expansion",
+              "name": "-n",
+              "value_mode": "none",
+              "value_name": null
+            },
             {
               "description": "target window",
               "name": "-t",
@@ -19947,7 +20956,7 @@
             "maximum": 1,
             "minimum": 1
           },
-          "usage": "rename-window [-t target-window] new-name"
+          "usage": "rename-window [-n] [-t target-window] new-name"
         },
         {
           "after_hook_name": "after-resize-pane",
@@ -20220,12 +21229,24 @@
         {
           "after_hook_name": null,
           "alias": "run",
-          "argument_template": "bd:Ct:Es:c:",
+          "argument_template": "bc:Cd:En:s:t:",
           "description": "run a shell or tmux command",
           "flags": [
             {
               "description": "run in background",
               "name": "-b",
+              "value_mode": "none",
+              "value_name": null
+            },
+            {
+              "description": "start directory",
+              "name": "-c",
+              "value_mode": "required",
+              "value_name": "start-directory"
+            },
+            {
+              "description": "run tmux command",
+              "name": "-C",
               "value_mode": "none",
               "value_name": null
             },
@@ -20236,22 +21257,16 @@
               "value_name": "delay"
             },
             {
-              "description": "run tmux command",
-              "name": "-C",
-              "value_mode": "none",
-              "value_name": null
-            },
-            {
-              "description": "target pane for output",
-              "name": "-t",
-              "value_mode": "required",
-              "value_name": "target-pane"
-            },
-            {
               "description": "merge stderr into stdout",
               "name": "-E",
               "value_mode": "none",
               "value_name": null
+            },
+            {
+              "description": "name or replace a timer, or cancel it when no delay or command is given",
+              "name": "-n",
+              "value_mode": "required",
+              "value_name": "name"
             },
             {
               "description": "accepted for compatibility but unused",
@@ -20260,10 +21275,10 @@
               "value_name": "value"
             },
             {
-              "description": "start directory",
-              "name": "-c",
+              "description": "target pane for output",
+              "name": "-t",
               "value_mode": "required",
-              "value_name": "start-directory"
+              "value_name": "target-pane"
             }
           ],
           "name": "run-shell",
@@ -20271,7 +21286,7 @@
             "maximum": -1,
             "minimum": 0
           },
-          "usage": "run-shell [-bCE] [-c start-directory] [-d delay] [-t target-pane] [shell-command [argument ...]]"
+          "usage": "run-shell [-bCE] [-c start-directory] [-d delay] [-n name] [-t target-pane] [shell-command [argument ...]]"
         },
         {
           "after_hook_name": "after-save-buffer",
@@ -20346,7 +21361,7 @@
         {
           "after_hook_name": "after-select-pane",
           "alias": "selectp",
-          "argument_template": "DdegLlMmP:RT:t:UZ",
+          "argument_template": "DdegLlMmnP:RT:t:UZ",
           "description": "select or mark a pane",
           "flags": [
             {
@@ -20398,6 +21413,12 @@
               "value_name": null
             },
             {
+              "description": "use the pane title without format expansion",
+              "name": "-n",
+              "value_mode": "none",
+              "value_name": null
+            },
+            {
               "description": "set the pane style (deprecated)",
               "name": "-P",
               "value_mode": "required",
@@ -20439,7 +21460,7 @@
             "maximum": 0,
             "minimum": 0
           },
-          "usage": "select-pane [-DdeLlMmRUZ] [-T title] [-t target-pane]"
+          "usage": "select-pane [-DdeLlMmnRUZ] [-T title] [-t target-pane]"
         },
         {
           "after_hook_name": "after-select-window",
@@ -21405,7 +22426,7 @@
             "maximum": -1,
             "minimum": 0
           },
-          "usage": "split-window [-bdefhIklPvWZ] [-B border-lines] [-c start-directory] [-e environment] [-F format] [-l size] [-m message] [-p percentage] [-s style] [-S active-border-style] [-R inactive-border-style] [-T title] [-t target-pane] [shell-command [argument ...]]"
+          "usage": "split-window [-bdEfhIkPvWZ] [-B border-lines] [-c start-directory] [-e environment] [-F format] [-l size] [-m message] [-p percentage] [-s style] [-S active-border-style] [-R inactive-border-style] [-T title] [-t target-pane] [shell-command [argument ...]]"
         },
         {
           "after_hook_name": null,
@@ -21605,7 +22626,7 @@
         {
           "after_hook_name": null,
           "alias": null,
-          "argument_template": "F:kst:wZ",
+          "argument_template": "F:f:kO:rst:wZ",
           "description": "choose a session or window with fuzzy matching",
           "flags": [
             {
@@ -21615,8 +22636,26 @@
               "value_name": "format"
             },
             {
+              "description": "read choices from path, one per line, instead of sessions or windows",
+              "name": "-f",
+              "value_mode": "required",
+              "value_name": "path"
+            },
+            {
               "description": "kill the pane when the mode exits",
               "name": "-k",
+              "value_mode": "none",
+              "value_name": null
+            },
+            {
+              "description": "set the initial sort order for equally matched items: index, name, or activity",
+              "name": "-O",
+              "value_mode": "required",
+              "value_name": "sort-order"
+            },
+            {
+              "description": "reverse the sort order",
+              "name": "-r",
               "value_mode": "none",
               "value_name": null
             },
@@ -21650,7 +22689,7 @@
             "maximum": 1,
             "minimum": 0
           },
-          "usage": "switch-mode [-kswZ] [-F format] [-t target-pane] [command]"
+          "usage": "switch-mode [-krsZw] [-F format] [-f path] [-O sort-order] [-t target-pane] [command]"
         },
         {
           "after_hook_name": "after-unbind-key",
@@ -21719,8 +22758,8 @@
         {
           "after_hook_name": null,
           "alias": "wait",
-          "argument_template": "EF:LSUlvw:",
-          "description": "wait, signal, or lock a channel",
+          "argument_template": "EF:LSUlo:svw:",
+          "description": "wait for events or synchronize clients on a channel",
           "flags": [
             {
               "description": "wait for the next event with the given name",
@@ -21732,7 +22771,7 @@
               "description": "require the event filter format to be true",
               "name": "-F",
               "value_mode": "required",
-              "value_name": "format"
+              "value_name": "filter"
             },
             {
               "description": "lock channel",
@@ -21759,7 +22798,19 @@
               "value_name": null
             },
             {
-              "description": "print event payload keys",
+              "description": "expand and print a format for each matching event",
+              "name": "-o",
+              "value_mode": "required",
+              "value_name": "format"
+            },
+            {
+              "description": "print matching events and keep waiting until woken or the client exits",
+              "name": "-s",
+              "value_mode": "none",
+              "value_name": null
+            },
+            {
+              "description": "print event payload keys even when the filter is false",
               "name": "-v",
               "value_mode": "none",
               "value_name": null
@@ -21776,7 +22827,7 @@
             "maximum": 1,
             "minimum": 1
           },
-          "usage": "wait-for [-ELSUlv] [-F format] [-w waiter] name"
+          "usage": "wait-for [-ELSUlsv] [-F filter] [-o format] [-w waiter] name"
         }
       ],
       "description": "Any tmux command or command list accepted by cmd_parse_from_string.",
