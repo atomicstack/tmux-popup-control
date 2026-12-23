@@ -76,7 +76,7 @@ func buildTree(
 		if sess.Current {
 			sessionSuffix = " (current)"
 		}
-		label := fmt.Sprintf("%s%s (%d windows)%s", indicator, sess.Name, wc, sessionSuffix)
+		label := fmt.Sprintf("%s%s (%d windows)%s", indicator, menu.SessionDisplayName(sess), wc, sessionSuffix)
 
 		sessionNode := tree.Root(label)
 		states[sessionNode] = isExpanded(sid)

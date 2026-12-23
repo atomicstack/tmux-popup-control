@@ -491,8 +491,8 @@ func sessionItemID(entry SessionEntry) string {
 	return entry.ID
 }
 
-// sessionDisplayName is the session's name, or a placeholder when it is empty.
-func sessionDisplayName(entry SessionEntry) string {
+// SessionDisplayName is the session's name, or a placeholder when it is empty.
+func SessionDisplayName(entry SessionEntry) string {
 	if entry.Name == "" {
 		return UnnamedSessionLabel
 	}
@@ -559,7 +559,7 @@ func sessionTableItems(entries []SessionEntry) []Item {
 	rows := make([][]string, 0, len(entries))
 	ids := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		name := sessionDisplayName(entry)
+		name := SessionDisplayName(entry)
 		windows := fmt.Sprintf("%d windows", entry.Windows)
 		status := sessionStatus(entry)
 		current := ""
