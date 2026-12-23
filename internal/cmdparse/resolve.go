@@ -32,7 +32,7 @@ func (r *StoreResolver) Resolve(argType string) []string {
 	switch argType {
 	case "target-session", "session-name":
 		return r.src.Sessions()
-	case "target-window", "window-name", "src-window", "dst-window":
+	case "target-window", "window-name", "src-window", "dst-window", "source-window":
 		return r.src.Windows()
 	case "target-pane", "src-pane", "dst-pane", "pane":
 		return r.src.Panes()

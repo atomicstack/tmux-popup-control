@@ -213,6 +213,7 @@ func TestCatalogRegistryRepeatableFlags(t *testing.T) {
 		{"refresh-client", 'B'},
 		{"new-window", 'e'},
 		{"refresh-client", 'A'},
+		{"list-commands", 'h'}, // -h -h adds the syntax
 	}
 	for _, tc := range cases {
 		schema := reg[tc.command]

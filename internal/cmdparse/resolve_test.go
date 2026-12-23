@@ -51,6 +51,14 @@ func TestResolveTargetWindow(t *testing.T) {
 	}
 }
 
+// display-panes -s takes a window, named source-window in its synopsis.
+func TestResolveSourceWindow(t *testing.T) {
+	r := NewStoreResolver(&mockResolver{windows: []string{"main:0", "main:1"}})
+	if got := r.Resolve("source-window"); len(got) != 2 {
+		t.Fatalf("expected 2 windows, got %d: %v", len(got), got)
+	}
+}
+
 func TestResolveTargetPane(t *testing.T) {
 	r := NewStoreResolver(&mockResolver{
 		panes: []string{"%0", "%1", "%2"},

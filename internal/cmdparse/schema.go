@@ -92,6 +92,7 @@ func isRepeatableFlag(command string, flag rune) bool {
 // option catalog does not model repeatability, so this stays hand-maintained.
 var repeatableFlagsByCommand = map[string]map[rune]bool{
 	"display-popup":  {'e': true},
+	"list-commands":  {'h': true},
 	"new-pane":       {'e': true},
 	"new-session":    {'e': true},
 	"new-window":     {'e': true},
