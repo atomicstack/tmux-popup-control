@@ -45,7 +45,7 @@ func CreateSession(spec SessionSpec) error {
 	if err != nil {
 		return err
 	}
-	args := []string{"new-session", "-d", "-s", spec.Name}
+	args := []string{"new-session", "-d", "-s", literalName(spec.Name)}
 	if spec.Dir != "" {
 		args = append(args, "-c", spec.Dir)
 	}
@@ -83,7 +83,7 @@ func CreateWindow(spec WindowSpec) error {
 		return err
 	}
 	target := fmt.Sprintf("%s:%d", spec.Session, spec.Index)
-	args := []string{"new-window", "-t", target, "-n", spec.Name, "-c", spec.Dir, "-d"}
+	args := []string{"new-window", "-t", target, "-n", literalName(spec.Name), "-c", spec.Dir, "-d"}
 	if spec.Command != "" {
 		args = append(args, spec.Command)
 	}

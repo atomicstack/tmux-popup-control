@@ -73,7 +73,7 @@ func RenameWindow(socketPath, target, newName string) error {
 	}
 	if window == nil {
 		// Fall back to renaming by target string via control-mode.
-		_, err = client.Command("rename-window", "-t", target, newName)
+		_, err = client.Command("rename-window", "-t", target, literalName(newName))
 		return err
 	}
 	return window.Rename(newName)
