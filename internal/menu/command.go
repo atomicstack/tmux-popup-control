@@ -10,7 +10,8 @@ import (
 	"github.com/atomicstack/tmux-popup-control/internal/tmux"
 )
 
-// listCommandsFn fetches the tmux command list. Swappable for tests.
+// listCommandsFn fetches the tmux command list over the control-mode
+// connection. Swappable for tests.
 var listCommandsFn = func(socket string) (string, error) {
 	span := logging.StartSpan("menu", "tmux.list_commands", logging.SpanOptions{
 		Target: "list-commands",
@@ -18,13 +19,10 @@ var listCommandsFn = func(socket string) (string, error) {
 			"socket_path": socket,
 		},
 	})
-	out, err := tmuxCmd(socket, "list-commands").Output()
+	out, err := tmux.ListCommands(socket)
 	span.AddAttr("output_bytes", len(out))
 	span.End(err)
-	if err != nil {
-		return "", err
-	}
-	return string(out), nil
+	return out, err
 }
 
 var runCommandOutputFn = func(socket string, args ...string) ([]byte, error) {
