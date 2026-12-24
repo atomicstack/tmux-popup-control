@@ -194,7 +194,7 @@ func TestExtractLastOutputBindingIntegration(t *testing.T) {
 	installPlugin(t, socket)
 
 	for key, want := range map[string]string{
-		"Tab":  `--root-menu extract"`,
+		"Tab": `--root-menu extract"`,
 		"E":   `--root-menu extract --menu-args last-output"`,
 	} {
 		keys, err := TmuxCommand(socket, "list-keys", "-T", "prefix", key).Output()
