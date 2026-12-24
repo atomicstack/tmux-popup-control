@@ -22,10 +22,10 @@ const DefaultCategory = Word
 
 // order is the ctrl-f cycle order. Quote-family modes (quote, s-quote, quoted)
 // are grouped together, url/host near the end before all.
-var order = []Category{Word, Path, Line, Quote, SQuote, Quoted, URL, Host, All}
+var order = []Category{Word, Line, Path, Quote, SQuote, Quoted, URL, Host, All}
 
 // Categories returns the category cycle order
-// (word→path→line→quote→s-quote→quoted→url→host→all).
+// (word→line→path→quote→s-quote→quoted→url→host→all).
 // Callers get a copy, so mutating the returned slice cannot corrupt the
 // package-level cycle order used by Next().
 func Categories() []Category { return append([]Category(nil), order...) }

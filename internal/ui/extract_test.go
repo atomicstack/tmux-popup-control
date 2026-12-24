@@ -78,13 +78,18 @@ func TestExtractCycleAdvancesCategoryAndReloads(t *testing.T) {
 	}
 
 	// The first ctrl-f both opens the mode popup and advances to the next
-	// mode (path), re-extracting live — one press, one step.
+	// mode (line), re-extracting live — one press, one step.
 	h.Send(ctrlF())
 	if !h.Model().extractModePopupVisible() {
 		t.Fatalf("first ctrl-f should open the mode popup")
 	}
+	if got := h.Model().extractCategory; got != extract.Line {
+		t.Fatalf("after first ctrl+f category = %v, want line", got)
+	}
+	// A second press steps on to path.
+	h.Send(ctrlF())
 	if got := h.Model().extractCategory; got != extract.Path {
-		t.Fatalf("after first ctrl+f category = %v, want path", got)
+		t.Fatalf("after second ctrl+f category = %v, want path", got)
 	}
 
 	current = h.Model().currentLevel()
@@ -796,9 +801,9 @@ func TestExtractModePopupEscRevertsToPrePopupMode(t *testing.T) {
 	h := NewHarness(m)
 	h.Send(tea.WindowSizeMsg{Width: 80, Height: 24})
 
-	h.Send(ctrlF()) // open and advance from word to path
-	if h.Model().extractCategory != extract.Path {
-		t.Fatalf("want path after advance, got %v", h.Model().extractCategory)
+	h.Send(ctrlF()) // open and advance from word to line
+	if h.Model().extractCategory != extract.Line {
+		t.Fatalf("want line after advance, got %v", h.Model().extractCategory)
 	}
 	h.Send(tea.KeyPressMsg{Code: tea.KeyEscape}) // revert
 	if h.Model().extractCategory != extract.Word {
@@ -821,13 +826,13 @@ func TestExtractModePopupEnterKeepsMode(t *testing.T) {
 	h := NewHarness(m)
 	h.Send(tea.WindowSizeMsg{Width: 80, Height: 24})
 
-	h.Send(ctrlF()) // open and advance to path
+	h.Send(ctrlF()) // open and advance to line
 	h.Send(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if h.Model().extractModePopupVisible() {
 		t.Fatalf("enter should close the popup")
 	}
-	if h.Model().extractCategory != extract.Path {
-		t.Fatalf("enter should keep the selected mode (path), got %v", h.Model().extractCategory)
+	if h.Model().extractCategory != extract.Line {
+		t.Fatalf("enter should keep the selected mode (line), got %v", h.Model().extractCategory)
 	}
 	if h.Model().currentLevel().ID != extractLevelID {
 		t.Fatalf("enter in the popup must not leave the extract level")
@@ -843,10 +848,10 @@ func TestExtractModePopupUpWrapsToPreviousMode(t *testing.T) {
 	h := NewHarness(m)
 	h.Send(tea.WindowSizeMsg{Width: 80, Height: 24})
 
-	h.Send(ctrlF())                          // open and advance from word to path
+	h.Send(ctrlF())                          // open and advance from word to line
 	h.Send(tea.KeyPressMsg{Code: tea.KeyUp}) // back to word (index 0)
 	if h.Model().extractCategory != extract.Word {
-		t.Fatalf("up from path should return to word, got %v", h.Model().extractCategory)
+		t.Fatalf("up from line should return to word, got %v", h.Model().extractCategory)
 	}
 	h.Send(tea.KeyPressMsg{Code: tea.KeyUp}) // up wraps to the last mode (all)
 	if h.Model().extractCategory != extract.All {

@@ -194,7 +194,7 @@ list plus the env vars and tmux options that override each default.
   fuzzy-find, then insert or copy — retype paths, URLs, git hashes, and
   command output without reaching for the mouse (works over SSH, since it
   operates on captured text)
-- Token categories (in cycle order): **word**, **path**, **line**, **quote**,
+- Token categories (in cycle order): **word**, **line**, **path**, **quote**,
   **s-quote**, **quoted** (inner text of `"…"`/`'…'`), **url**, **host**
   (hostname from urls — `scheme://`, `user@host:` scp, etc.), and **all**
   (path ∪ url ∪ quote ∪ s-quote). Patterns ported from extrakto's filter
