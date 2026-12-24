@@ -69,7 +69,7 @@ A handful of keys skip the main menu and jump straight to a specific tool:
 | `prefix` + `Space` | main popup menu |
 | `prefix` + `:` | command menu (browse and run any tmux command, with argument completion) |
 | `prefix` + `s` | session tree |
-| `prefix` + `Tab` | extract mode (extrakto-style token grabber) |
+| `prefix` + `e` | extract mode (extrakto-style token grabber) |
 | `prefix` + `E` | extract mode, limited to the output of the pane's last command (needs OSC 133) |
 | `prefix` + `Ctrl-s` | save sessions (resurrect) |
 | `prefix` + `Ctrl-r` | restore sessions from a snapshot (resurrect) |
@@ -416,7 +416,7 @@ env var or a tmux option in `tmux.conf` (env var takes precedence).
 | `TMUX_POPUP_CONTROL_KEY_RESURRECT_RESTORE_FROM` | `@tmux-popup-control-key-resurrect-restore-from` | `C-r` | restore sessions from a snapshot |
 | `TMUX_POPUP_CONTROL_KEY_SESSION_RENAME` | `@tmux-popup-control-key-session-rename` | `$` | rename the current session via inline form |
 | `TMUX_POPUP_CONTROL_KEY_WINDOW_RENAME` | `@tmux-popup-control-key-window-rename` | `,` | rename the current window via inline form |
-| `TMUX_POPUP_CONTROL_KEY_EXTRACT` | `@tmux-popup-control-key-extract` | `Tab` | extract tokens from the current pane (extrakto-style) |
+| `TMUX_POPUP_CONTROL_KEY_EXTRACT` | `@tmux-popup-control-key-extract` | `e` | extract tokens from the current pane (extrakto-style) |
 | `TMUX_POPUP_CONTROL_KEY_EXTRACT_LAST_OUTPUT` | `@tmux-popup-control-key-extract-last-output` | `E` | extract tokens from the output of the current pane's last command |
 
 ### CLI subcommands

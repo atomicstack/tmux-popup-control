@@ -50,7 +50,7 @@ KEY_RESURRECT_SAVE="$(key TMUX_POPUP_CONTROL_KEY_RESURRECT_SAVE key-resurrect-sa
 KEY_RESURRECT_RESTORE_FROM="$(key TMUX_POPUP_CONTROL_KEY_RESURRECT_RESTORE_FROM key-resurrect-restore-from C-r)"
 KEY_SESSION_RENAME="$(key TMUX_POPUP_CONTROL_KEY_SESSION_RENAME key-session-rename '$')"
 KEY_WINDOW_RENAME="$(key TMUX_POPUP_CONTROL_KEY_WINDOW_RENAME key-window-rename ,)"
-KEY_EXTRACT="$(key TMUX_POPUP_CONTROL_KEY_EXTRACT key-extract Tab)"
+KEY_EXTRACT="$(key TMUX_POPUP_CONTROL_KEY_EXTRACT key-extract e)"
 KEY_EXTRACT_LAST_OUTPUT="$(key TMUX_POPUP_CONTROL_KEY_EXTRACT_LAST_OUTPUT key-extract-last-output E)"
 
 # The popup launcher, stored as an option and expanded by each binding with

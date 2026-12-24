@@ -194,8 +194,8 @@ func TestExtractLastOutputBindingIntegration(t *testing.T) {
 	installPlugin(t, socket)
 
 	for key, want := range map[string]string{
-		"Tab": `--root-menu extract"`,
-		"E":   `--root-menu extract --menu-args last-output"`,
+		"e": `--root-menu extract"`,
+		"E": `--root-menu extract --menu-args last-output"`,
 	} {
 		keys, err := TmuxCommand(socket, "list-keys", "-T", "prefix", key).Output()
 		if err != nil {
@@ -204,5 +204,14 @@ func TestExtractLastOutputBindingIntegration(t *testing.T) {
 		if !strings.Contains(string(keys), want) {
 			t.Errorf("prefix %s is bound to %q, want it to end with %q", key, strings.TrimSpace(string(keys)), want)
 		}
+	}
+
+	// Tab is a tmux default (a floating window chooser) and is left alone.
+	keys, err := TmuxCommand(socket, "list-keys", "-T", "prefix", "Tab").Output()
+	if err != nil {
+		t.Fatalf("list-keys Tab: %v", err)
+	}
+	if strings.Contains(string(keys), "tmux-popup-control") {
+		t.Errorf("prefix Tab was rebound: %s", strings.TrimSpace(string(keys)))
 	}
 }
