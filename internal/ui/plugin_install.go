@@ -840,7 +840,8 @@ func pluginInstallCellTextLine(style, borderStyle, bgStyle lipgloss.Style, conte
 
 func pluginInstallCellStyledSegment(text string, style, bgStyle lipgloss.Style) string {
 	segmentStyle := style
-	if bg := bgStyle.GetBackground(); bg != nil {
+	// GetBackground reports an unset background as NoColor, never nil.
+	if bg := bgStyle.GetBackground(); bg != (lipgloss.NoColor{}) {
 		segmentStyle = segmentStyle.Background(bg)
 	}
 	return segmentStyle.Render(text)
