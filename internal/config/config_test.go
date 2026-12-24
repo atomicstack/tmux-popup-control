@@ -165,3 +165,32 @@ func TestApplyPluginOptionsIgnoresUnparsableBool(t *testing.T) {
 		t.Fatal("an unparsable option must leave the default")
 	}
 }
+
+func TestMenuStyleFlagEnvAndOption(t *testing.T) {
+	cfg, err := LoadArgs(nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.App.MenuStyle != "" {
+		t.Fatalf("default MenuStyle = %q, want empty (nested)", cfg.App.MenuStyle)
+	}
+	if got := cfg.ApplyPluginOptions(map[string]string{"@tmux-popup-control-menu-style": "flat"}).App.MenuStyle; got != "flat" {
+		t.Errorf("MenuStyle from the option = %q, want flat", got)
+	}
+
+	cfg, err = LoadArgs(nil, []string{"TMUX_POPUP_CONTROL_MENU_STYLE=flat"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.App.MenuStyle != "flat" {
+		t.Errorf("MenuStyle from env = %q, want flat", cfg.App.MenuStyle)
+	}
+
+	cfg, err = LoadArgs([]string{"--menu-style", "nested"}, []string{"TMUX_POPUP_CONTROL_MENU_STYLE=flat"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.ApplyPluginOptions(map[string]string{"@tmux-popup-control-menu-style": "flat"}).App.MenuStyle; got != "nested" {
+		t.Errorf("MenuStyle with an explicit flag = %q, want nested", got)
+	}
+}

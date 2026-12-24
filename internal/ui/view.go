@@ -896,6 +896,13 @@ func (m *Model) headerSegments() []string {
 		segments = append(segments, root)
 	}
 	for i := 1; i < depth; i++ {
+		if i == 1 && m.flatMenu != nil && m.stack[0].Node == m.flatMenu.Node {
+			// Opened from the flat menu: there is no category level on
+			// the stack, so name the category here.
+			if category, _, ok := strings.Cut(m.stack[i].ID, ":"); ok {
+				segments = append(segments, headerSegmentCleaner.Replace(category))
+			}
+		}
 		segment := headerSegmentForLevel(m.stack[i])
 		if segment == "" {
 			continue

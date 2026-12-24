@@ -45,6 +45,9 @@ var defaultRootTitle = filepath.Base(os.Args[0])
 
 var styles = theme.Default()
 
+// menuStyleFlat is the menu style that lists every action at the root.
+const menuStyleFlat = "flat"
+
 var headerSegmentCleaner = strings.NewReplacer("_", " ", "-", " ")
 
 func (m Mode) String() string {
@@ -132,11 +135,14 @@ type Model struct {
 	extractAreaPopup           *completionState
 	extractAreaPrePopup        extract.GrabArea
 
-	registry           *menu.Registry
-	bus                *command.Bus
-	mode               Mode
-	rootMenuID         string
-	menuArgs           string
+	registry   *menu.Registry
+	bus        *command.Bus
+	mode       Mode
+	rootMenuID string
+	menuArgs   string
+	// flatMenu is set when the root level is the flat menu (menu style
+	// "flat"); nil for the nested default.
+	flatMenu           *menu.FlatMenu
 	rootTitle          string
 	socketPath         string
 	clientID           string
@@ -172,13 +178,15 @@ type Model struct {
 
 // ModelConfig holds parameters for NewModel.
 type ModelConfig struct {
-	SocketPath  string
-	Width       int
-	Height      int
-	ShowFooter  bool
-	Verbose     bool
-	NoPreview   bool
-	TreeStyle   string
+	SocketPath string
+	Width      int
+	Height     int
+	ShowFooter bool
+	Verbose    bool
+	NoPreview  bool
+	TreeStyle  string
+	// MenuStyle "flat" lists every category's actions at the root.
+	MenuStyle   string
 	Watcher     *backend.Watcher
 	RootMenu    string
 	MenuArgs    string
@@ -195,8 +203,17 @@ func NewModel(cfg ModelConfig) *Model {
 	windows.SetIncludeCurrent(true)
 	panes := state.NewPaneStore()
 	panes.SetIncludeCurrent(true)
-	rootItems := menu.RootItems()
-	root := newLevel("root", "Main Menu", rootItems, registry.Root())
+	root := newLevel("root", "Main Menu", menu.RootItems(), registry.Root())
+	var flatMenu *menu.FlatMenu
+	if strings.EqualFold(strings.TrimSpace(cfg.MenuStyle), menuStyleFlat) {
+		flat, err := menu.BuildFlatMenu(registry, menu.Context{SocketPath: cfg.SocketPath})
+		if err != nil {
+			logging.Error(err)
+		} else {
+			flatMenu = flat
+			root = newLevel("root", "Main Menu", flat.Items, flat.Node)
+		}
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	m := &Model{
 		ctx: ctx, cancel: cancel,
@@ -214,6 +231,7 @@ func NewModel(cfg ModelConfig) *Model {
 		titlePane:     popupPaneID(),
 		lastPaneTitle: paneTitleBase,
 		menuArgs:      cfg.MenuArgs,
+		flatMenu:      flatMenu,
 		socketPath:    cfg.SocketPath,
 		clientID:      cfg.ClientID,
 		sessionName:   cfg.SessionName,

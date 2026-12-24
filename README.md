@@ -225,6 +225,11 @@ list plus the env vars and tmux options that override each default.
   compatibility are planned follow-ups
 
 ### UI
+- Flat menu style (`--menu-style flat` / `@tmux-popup-control-menu-style flat`):
+  the main menu lists every action in one level, each prefixed by its
+  category (`window-layout`, `pane-kill`, `session-tree`), so a single filter
+  reaches any action. Entries open the same levels as the nested menu; `Esc`
+  returns to the list
 - Fuzzy-search filtering on every menu level
 - Breadcrumb navigation with push/pop menu stack; the breadcrumb is shown in the
   popup pane's title (tmux draws it in the pane border) rather than a header row
@@ -362,6 +367,7 @@ make release VERSION=0.7.0 # release a specific version tag
 | `--footer` | `TMUX_POPUP_CONTROL_FOOTER` | `@tmux-popup-control-footer` | show keybinding hint row |
 | `--verbose` | `TMUX_POPUP_CONTROL_VERBOSE` | | print success messages for actions |
 | `--no-preview` | `TMUX_POPUP_CONTROL_NO_PREVIEW` | `@tmux-popup-control-no-preview` | disable the side-by-side preview panel |
+| `--menu-style` | `TMUX_POPUP_CONTROL_MENU_STYLE` | `@tmux-popup-control-menu-style` | main menu style: `nested` (default, categories with submenus) or `flat` (every action in one list, e.g. `window-layout`) |
 | `--tree-style` | `TMUX_POPUP_CONTROL_TREE_STYLE` | `@tmux-popup-control-tree-style` | session tree connector style: `classic` (default), `arrow`, `box`, `compact`, `rounded`; `ctrl+t` cycles them in the tree |
 | `--log-file` | `TMUX_POPUP_CONTROL_LOG_FILE` | | log file path |
 | `--trace` | `TMUX_POPUP_CONTROL_TRACE` | | enable verbose JSON trace logging |

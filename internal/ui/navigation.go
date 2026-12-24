@@ -49,10 +49,13 @@ func (m *Model) handleEscapeKey() tea.Cmd {
 	parent := m.stack[len(m.stack)-2]
 	m.stack = m.stack[:len(m.stack)-1]
 	if parent != nil {
-		if parent.LastCursor >= 0 && parent.LastCursor < len(parent.Items) {
-			parent.Cursor = parent.LastCursor
-		} else if idx := parent.IndexOf(current.ID); idx >= 0 {
+		// The entry that opened this level, when the parent lists it by
+		// the level's id, is the reliable anchor: entering cleared the
+		// parent's filter, so a remembered row may now be another entry.
+		if idx := parent.IndexOf(current.ID); idx >= 0 {
 			parent.Cursor = idx
+		} else if parent.LastCursor >= 0 && parent.LastCursor < len(parent.Items) {
+			parent.Cursor = parent.LastCursor
 		} else if len(parent.Items) > 0 {
 			parent.Cursor = len(parent.Items) - 1
 		}
@@ -166,6 +169,11 @@ func (m *Model) handleEnterKey() tea.Cmd {
 	}
 	if node != nil {
 		if child, ok := node.Children[item.ID]; ok {
+			// A flat entry opens the node its category menu would, with
+			// the item that menu lists.
+			if orig, ok := m.flatMenu.Original(item.ID); ok && node == m.flatMenu.Node {
+				item = orig
+			}
 			if child.Loader != nil {
 				if child.FilterCommand && m.commandItemsCache != nil {
 					current.LastCursor = current.Cursor

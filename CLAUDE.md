@@ -125,6 +125,8 @@ Menu items are identified by colon-separated IDs (e.g. `session:switch`, `pane:k
 
 Root menu (`RootItems()`, in display order): extract, customize-mode, keybinding, command, pane, window, plugins, resurrect, session. `process` and `clipboard` loaders stay wired but are hidden from the root until their submenus are implemented.
 
+**Flat menu style** (`--menu-style flat` / `@tmux-popup-control-menu-style`; `internal/menu/flat.go`): `BuildFlatMenu` replaces each category in the root with its actions (`window-layout`, id `window:layout`), two levels deep only — never generated entries. The flat root's node maps entry ids to the registry's own nodes, so enter runs the ordinary navigation path; a leaf action gets the item its category menu would have passed (`FlatMenu.Original`). Every level, however entered (enter, flat entry, `--root-menu`), is built by `prepareLevelEntry` + `buildLevel` in `navigation.go` — put per-level setup there, nowhere else.
+
 The UI maintains a `stack []*level` where each level holds the current items, cursor, filter state, and viewport offset. Navigation pushes/pops levels. Multi-select (tab to mark) is enabled per node via `markMultiSelect` in `registry.go` (`window:kill`, `pane:join`, `pane:kill`, `plugins:update`, `plugins:uninstall`, `extract`).
 
 **Display ids vs tmux targets:** menu items carry human-readable ids (`session:index`, `session:index.pane`) because that is what users filter on, but since tmux allows `:` and `.` in names those can't be parsed back into targets. Every tmux command must target the tmux id (`$N`, `@N`, `%N`) resolved through the helpers in `internal/menu/refs.go` (`SessionEntryFor` etc.), never a name.
@@ -223,6 +225,7 @@ CLI flags and env vars are both supported (flag wins). Key env vars:
 | `TMUX_POPUP_CONTROL_FOOTER` | Show keybinding hint row |
 | `TMUX_POPUP_CONTROL_NO_PREVIEW` | Disable the preview panel |
 | `TMUX_POPUP_CONTROL_TREE_STYLE` | Session tree connector style |
+| `TMUX_POPUP_CONTROL_MENU_STYLE` | Main menu style: `nested` (default) or `flat` |
 | `TMUX_POPUP_CONTROL_LOG_FILE` / `TRACE` / `VERBOSE` | Log file path; verbose JSON trace logging |
 | `TMUX_POPUP_CONTROL_SESSION_STORAGE_DIR` | Resurrect snapshot directory |
 | `TMUX_POPUP_CONTROL_RESURRECT_NAME` / `RESURRECT_FROM` | Snapshot name for save / restore subcommands |

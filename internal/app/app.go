@@ -39,6 +39,7 @@ type Config struct {
 	RestorePaneContents bool
 	NoPreview           bool
 	TreeStyle           string
+	MenuStyle           string
 	// ResurrectOp is set to "save" or "restore" when launched as a popup
 	// instance for the save/restore-sessions CLI subcommand.
 	ResurrectOp   string
@@ -80,6 +81,7 @@ func Run(cfg Config) error {
 		Verbose:     cfg.Verbose,
 		NoPreview:   cfg.NoPreview,
 		TreeStyle:   cfg.TreeStyle,
+		MenuStyle:   cfg.MenuStyle,
 		Watcher:     watcher,
 		RootMenu:    cfg.RootMenu,
 		MenuArgs:    cfg.MenuArgs,

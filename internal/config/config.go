@@ -56,6 +56,7 @@ const (
 	envRestorePaneContents = "TMUX_POPUP_CONTROL_RESTORE_PANE_CONTENTS"
 	envNoPreview           = "TMUX_POPUP_CONTROL_NO_PREVIEW"
 	envTreeStyle           = "TMUX_POPUP_CONTROL_TREE_STYLE"
+	envMenuStyle           = "TMUX_POPUP_CONTROL_MENU_STYLE"
 )
 
 // Load parses configuration from CLI arguments and environment variables.
@@ -79,6 +80,7 @@ func LoadArgs(args []string, environ []string) (Config, error) {
 	verbose := fs.Bool("verbose", envOrBool(env, envVerbose, false), "print success messages for actions")
 	noPreview := fs.Bool("no-preview", envOrBool(env, envNoPreview, false), "disable the preview panel")
 	treeStyle := fs.String("tree-style", envOrDefault(env, envTreeStyle, ""), "session tree connector style: classic, arrow, box, compact, rounded")
+	menuStyle := fs.String("menu-style", envOrDefault(env, envMenuStyle, ""), "root menu style: nested (default) or flat (every action in one list)")
 	logFile := fs.String("log-file", envOrDefault(env, envLogFile, ""), "path to the log file")
 	rootMenu := fs.String("root-menu", envOrDefault(env, envRootMenu, ""), "open directly into the specified menu path")
 	menuArgs := fs.String("menu-args", envOrDefault(env, envMenuArgs, ""), "arguments for the target menu (e.g. 'expanded' for session:tree)")
@@ -89,7 +91,7 @@ func LoadArgs(args []string, environ []string) (Config, error) {
 	}
 	explicit := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
-	for name, key := range map[string]string{"footer": envShowFooter, "tree-style": envTreeStyle, "no-preview": envNoPreview} {
+	for name, key := range map[string]string{"footer": envShowFooter, "tree-style": envTreeStyle, "no-preview": envNoPreview, "menu-style": envMenuStyle} {
 		if strings.TrimSpace(env[key]) != "" {
 			explicit[name] = true
 		}
@@ -121,6 +123,7 @@ func LoadArgs(args []string, environ []string) (Config, error) {
 			RestorePaneContents: envOrBool(env, envRestorePaneContents, false),
 			NoPreview:           *noPreview,
 			TreeStyle:           strings.TrimSpace(*treeStyle),
+			MenuStyle:           strings.TrimSpace(*menuStyle),
 		},
 		Logging: Logging{
 			FilePath:      *logFile,
@@ -152,7 +155,7 @@ func LoadArgs(args []string, environ []string) (Config, error) {
 }
 
 // ApplyPluginOptions fills the settings that also exist as tmux options
-// (@tmux-popup-control-footer, -tree-style, -no-preview) from opts, unless a
+// (@tmux-popup-control-footer, -tree-style, -no-preview, -menu-style) from opts, unless a
 // flag or env var already set them.
 func (cfg Config) ApplyPluginOptions(opts map[string]string) Config {
 	cfg.Flags = maps.Clone(cfg.Flags)
@@ -169,6 +172,9 @@ func (cfg Config) ApplyPluginOptions(opts map[string]string) Config {
 	if v := strings.TrimSpace(opts["@tmux-popup-control-tree-style"]); v != "" && !cfg.explicit["tree-style"] {
 		cfg.App.TreeStyle = v
 		cfg.Flags["treeStyle"] = v
+	}
+	if v := strings.TrimSpace(opts["@tmux-popup-control-menu-style"]); v != "" && !cfg.explicit["menu-style"] {
+		cfg.App.MenuStyle = v
 	}
 	return cfg
 }
