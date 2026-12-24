@@ -139,13 +139,13 @@ The UI maintains a `stack []*level` where each level holds the current items, cu
 
 **Mouse** (`mouse.go`): `View()` rebuilds `m.hit` (a `hitMap`) on every render, recording where the list rows, tree arrows, dropdown rows, find tick box, form input and preview panel landed, so handlers test clicks against what is on screen instead of re-deriving the layout; anything new that should be clickable records its cells there from its renderer. A click moves the cursor, a second click on the same row within `doubleClickWindow` is `handleEnterKey` (on the command level it fills the prompt, as tab does). While a y/n prompt is showing, the view asks for `MouseModeAllMotion` (for button hover) and clicks outside the buttons are ignored; otherwise it stays on `MouseModeCellMotion`. Tests send SGR mouse reports with `SendText` (see `mouse_integration_test.go`).
 
-**Live data:** any level that shows tmux state must rebuild from backend updates rather than freezing a snapshot when opened; re-anchor the cursor by tmux id (see `window_move.go`, `restore_refresh.go`). Forms and submenus launched directly via `--root-menu` must quit on `Esc`, not pop back to the root.
+**Live data:** any level that shows tmux state must rebuild from backend updates rather than freezing a snapshot when opened; re-anchor the cursor by tmux id (see `window_move.go`, `restore_refresh.go`, `swap_target.go`). Plain "rebuild the items" levels belong in the `menu.liveLevels` table. Forms and submenus launched directly via `--root-menu` must quit on `Esc`, not pop back to the root.
 
 ### UI decomposition (`internal/ui/`)
 
 | File | Responsibility |
 |---|---|
-| `model.go` | `Model` struct, `Init`/`Update`, handler dispatch via `reflect.Type` map, `Mode` enum |
+| `model.go` | `Model` struct, `Init`/`Update`, handler dispatch via a type switch (`handlerFor`), `Mode` enum |
 | `navigation.go` | cursor movement, enter/escape handling, level stack management |
 | `input.go` | text filter input, backspace, filter cursor |
 | `view.go` | `View()` rendering, side-by-side preview layout, viewport logic |
@@ -181,7 +181,7 @@ UI modes: `ModeMenu`, `ModePaneForm`, `ModeWindowForm`, `ModeSessionForm`, `Mode
 
 Two communication paths coexist:
 1. **gotmuxcc control-mode** (`client.go`, `sessions.go`, `windows.go`, `panes.go`, `preview.go`) — the primary path for nearly all tmux operations (list/create/rename/kill sessions and windows, switch client, display-message, capture-pane, rename/resize pane, etc.). The control client sets `new-layouts` so json v2 layouts (floating panes) round-trip.
-2. **exec `tmux` subprocess** (`command.go`, `snapshots.go`, `sessions.go`) — resilience fallbacks (`killSessionCLI`, `detachSessionCLI`, `hasSessionCLI`, `fetchSessionsFallback`) used when control-mode races or is unavailable. Options are control-mode too: `PluginOptions` reads every `@tmux-popup-control-*` option with one `show-options -g -F` (cached until a user command invalidates it), and `ShowOption`/`Option` (env var first) serve from it — use those, never a per-option `show-options`.
+2. **exec `tmux` subprocess** (`command.go`, `snapshots.go`, `sessions.go`) — resilience fallbacks (`killSessionCLI`, `hasSessionCLI`, `fetchSessionsFallback`) used when control-mode races or is unavailable. Options are control-mode too: `PluginOptions` reads every `@tmux-popup-control-*` option with one `show-options -g -F` (cached until a user command invalidates it), and `ShowOption`/`Option` (env var first) serve from it — use those, never a per-option `show-options`.
 
 `runExecCommand` is a package-level var (`func(name string, args ...string) commander`) swapped in tests with `withStubCommander`. `newTmux` is similarly swappable for `fakeClient` in tests.
 
@@ -189,7 +189,7 @@ Two communication paths coexist:
 
 **Client identification:** `CurrentClientID` resolves the user's TTY client (not the control-mode client) (normally passed by the launcher in `TMUX_POPUP_CONTROL_CLIENT`; the fallback lists clients and picks a non-`ControlMode` one attached to the host session from `TMUX_POPUP_CONTROL_SESSION_ID`) — `display-message #{client_name}` over control mode returns the control client's own name. `FindTerminalClient` provides a similar lookup for subcommands. `display-popup` is silently refused for control clients, so `showPopup` always targets the terminal client.
 
-**Resilience:** fetchers fall back to direct `tmux` CLI calls when control-mode races or returns stale data. Vanished resources are silently ignored rather than failing whole queries. `KillWindows`/`KillWindow` issue `kill-window -t <@id>` directly rather than going through a looked-up handle, because newly created windows can be missing from the cached session list.
+**Resilience:** fetchers fall back to direct `tmux` CLI calls when control-mode races or returns stale data. Vanished resources are silently ignored rather than failing whole queries. The window kill menu removes windows with `UnlinkWindows` (`unlink-window -k -t <@id>` per target, so a window linked into several sessions only leaves the current one), sent directly rather than through a looked-up handle, because newly created windows can be missing from the cached session list. `KillWindow`/`KillWindows` exist but only tests call them.
 
 ### Backend polling (`internal/backend/`)
 
@@ -205,7 +205,7 @@ Discovers plugins from `@plugin` declarations in tmux config files (matching tpm
 
 ### Extract (`internal/extract/`, `internal/ui/extract*.go`)
 
-Captures the originating pane (viewport / pane-history / window / window-history grab areas) and extracts tokens by category (word, path, line, quote, s-quote, quoted, url, host, all) using patterns ported from extrakto. `Enter` sends the selection to the originating pane; `Tab`/`Ctrl-Y` copies to a tmux buffer and, best-effort, the system clipboard via `internal/clipboard`. The tmux buffer is the source of truth; clipboard failure never blocks the copy.
+Captures the originating pane (viewport / pane-history / window / window-history / last-output grab areas; last-output needs OSC 133 marks) and extracts tokens by category (word, line, path, quote, s-quote, quoted, url, host, all) using patterns ported from extrakto. `Enter` sends the selection to the originating pane; `Tab`/`Ctrl-Y` copies to a tmux buffer and, best-effort, the system clipboard via `internal/clipboard`. The tmux buffer is the source of truth; clipboard failure never blocks the copy.
 
 ### Command prompt and completion (`internal/cmdparse/`, `internal/cmdhelp/`, `internal/ui/completion*.go`)
 
@@ -248,7 +248,7 @@ CLI flags and env vars are both supported (flag wins). Key env vars:
 
 ### Filter / fuzzy search
 
-`github.com/lithammer/fuzzysearch` is used for live filter input on menu levels. Filter state (text, cursor position) lives in `internal/ui/state/filter.go` on the `Level` type. Switch menus skip `UpdateItems` while they are the active level, to keep window formatting stable under the cursor.
+`github.com/lithammer/fuzzysearch` is used for live filter input on menu levels. Filter state (text, cursor position) lives in `internal/ui/state/filter.go` on the `Level` type. Live levels are rebuilt on every backend update (`refreshLiveLevels`); `Level.UpdateItems` keeps the cursor on the same item id when that item survives the update, and on the same row otherwise.
 
 ### Preview system
 
@@ -262,7 +262,7 @@ The library is vendored under `vendor/` (git-ignored — never stage it). Change
 
 ## Pending work
 
-`context/todo.md` is the live list; don't duplicate it here. Current headline themes: tmux popups-as-floating-panes follow-ups (untargeted command audit, popup pane appearing in pane lists, `switch-client` from inside the popup), one open gotmuxcc attach-by-name bug, and missing `ListClientsContext`/`DisplayMessageContext` in gotmuxcc.
+`context/todo.md` is the live list; don't duplicate it here. Current headline themes: the design review of 2026-12-25 (string-keyed per-level behaviour in `internal/ui`, one declarative menu node table, test seams as package globals), rebasing `feat/notification-watcher` onto gotmuxcc v0.7.0, and the remaining exec fallbacks in `internal/tmux`.
 
 ## Testing patterns
 

@@ -66,7 +66,9 @@ func TestRenamesKeepFormatCharactersIntegration(t *testing.T) {
 	Shutdown()
 	defer Shutdown()
 
-	if err := exec.Command("tmux", "-S", socket, "new-session", "-d", "-s", "plain", "-n", "first").Run(); err != nil {
+	// The pane runs sleep, not a shell: a shell sets its own pane title while
+	// it starts and would overwrite the one under test.
+	if err := exec.Command("tmux", "-S", socket, "new-session", "-d", "-s", "plain", "-n", "first", "sleep 600").Run(); err != nil {
 		t.Fatalf("new-session: %v", err)
 	}
 	ids := strings.Split(tmuxLines(t, socket, "display-message", "-p", "-t", "=plain:", "#{session_id}\t#{window_id}\t#{pane_id}")[0], "\t")
