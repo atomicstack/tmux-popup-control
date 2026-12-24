@@ -70,7 +70,7 @@ A handful of keys skip the main menu and jump straight to a specific tool:
 | `prefix` + `:` | command menu (browse and run any tmux command, with argument completion) |
 | `prefix` + `s` | session tree |
 | `prefix` + `Tab` | extract mode (extrakto-style token grabber) |
-| `prefix` + `Shift-Tab` | extract mode, limited to the output of the pane's last command (needs OSC 133) |
+| `prefix` + `E` | extract mode, limited to the output of the pane's last command (needs OSC 133) |
 | `prefix` + `Ctrl-s` | save sessions (resurrect) |
 | `prefix` + `Ctrl-r` | restore sessions from a snapshot (resurrect) |
 
@@ -220,7 +220,7 @@ list plus the env vars and tmux options that override each default.
 - Reachable from the root menu or directly via `--root-menu extract` (see the
   keybinding below); quits on `Esc` when invoked directly
 - `--menu-args <grab area>` opens a direct invocation on that area;
-  `prefix` + `Shift-Tab` uses it to start on **last-output**
+  `prefix` + `E` uses it to start on **last-output**
 - OSC-52 (for remote copy), edit/open actions, and `@extrakto-*` config
   compatibility are planned follow-ups
 
@@ -417,7 +417,7 @@ env var or a tmux option in `tmux.conf` (env var takes precedence).
 | `TMUX_POPUP_CONTROL_KEY_SESSION_RENAME` | `@tmux-popup-control-key-session-rename` | `$` | rename the current session via inline form |
 | `TMUX_POPUP_CONTROL_KEY_WINDOW_RENAME` | `@tmux-popup-control-key-window-rename` | `,` | rename the current window via inline form |
 | `TMUX_POPUP_CONTROL_KEY_EXTRACT` | `@tmux-popup-control-key-extract` | `Tab` | extract tokens from the current pane (extrakto-style) |
-| `TMUX_POPUP_CONTROL_KEY_EXTRACT_LAST_OUTPUT` | `@tmux-popup-control-key-extract-last-output` | `BTab` | extract tokens from the output of the current pane's last command |
+| `TMUX_POPUP_CONTROL_KEY_EXTRACT_LAST_OUTPUT` | `@tmux-popup-control-key-extract-last-output` | `E` | extract tokens from the output of the current pane's last command |
 
 ### CLI subcommands
 
