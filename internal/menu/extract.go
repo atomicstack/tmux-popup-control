@@ -1,6 +1,7 @@
 package menu
 
 import (
+	"errors"
 	"strings"
 
 	"github.com/atomicstack/tmux-popup-control/internal/extract"
@@ -13,6 +14,13 @@ var extractCaptureFn = tmux.CaptureVisible
 // extractScrollbackFn is swappable in tests.
 var extractScrollbackFn = tmux.CaptureScrollback
 
+// extractFlaggedFn is swappable in tests.
+var extractFlaggedFn = tmux.CaptureFlaggedScrollback
+
+// errNoCommandOutput is what the last-output grab area reports for a pane
+// whose shell does not mark its commands.
+var errNoCommandOutput = errors.New("no command output found: this pane's shell does not mark its commands (OSC 133)")
+
 // extractWindowPanesFn is swappable in tests.
 var extractWindowPanesFn = tmux.WindowPaneIDs
 
@@ -23,9 +31,21 @@ var extractWindowPanesFn = tmux.WindowPaneIDs
 //     joined in pane-index order.
 //   - WindowHistory: the full scrollback of every pane in the originating
 //     window, joined in pane-index order.
+//   - LastOutput: the output of the originating pane's most recent command
+//     that printed anything, as marked by the shell with OSC 133.
 func captureForArea(ctx Context) (string, error) {
 	target := tmux.OriginPaneID()
 	switch ctx.ExtractGrabArea {
+	case extract.LastOutput:
+		flagged, err := extractFlaggedFn(ctx.SocketPath, target)
+		if err != nil {
+			return "", err
+		}
+		output, ok := extract.LastCommandOutput(flagged)
+		if !ok {
+			return "", errNoCommandOutput
+		}
+		return output, nil
 	case extract.PaneHistory:
 		return extractScrollbackFn(ctx.SocketPath, target)
 	case extract.Window:
@@ -85,4 +105,13 @@ func SetExtractCaptureForTest(fn func(string, string) (string, error)) func() {
 	orig := extractCaptureFn
 	extractCaptureFn = fn
 	return func() { extractCaptureFn = orig }
+}
+
+// SetExtractFlaggedForTest swaps extractFlaggedFn (the flagged capture behind
+// the last-output grab area) for the duration of a test and returns a func
+// that restores the original.
+func SetExtractFlaggedForTest(fn func(string, string) (string, error)) func() {
+	orig := extractFlaggedFn
+	extractFlaggedFn = fn
+	return func() { extractFlaggedFn = orig }
 }

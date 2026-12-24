@@ -1,6 +1,7 @@
 package menu
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/atomicstack/tmux-popup-control/internal/extract"
@@ -196,5 +197,23 @@ func TestExtractRegisteredAsCategory(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("extract not in RootItems")
+	}
+}
+
+func TestCaptureForAreaLastOutput(t *testing.T) {
+	orig := extractFlaggedFn
+	t.Cleanup(func() { extractFlaggedFn = orig })
+
+	extractFlaggedFn = func(socket, target string) (string, error) {
+		return "P $ echo one\nO one\nP $ ls\nO /tmp/a.txt\n- /tmp/b.txt\nP $\n", nil
+	}
+	got, err := captureForArea(Context{ExtractGrabArea: extract.LastOutput})
+	if err != nil || got != "/tmp/a.txt\n/tmp/b.txt\n" {
+		t.Fatalf("captureForArea() = %q, %v", got, err)
+	}
+
+	extractFlaggedFn = func(socket, target string) (string, error) { return "- $ ls\n- a\n", nil }
+	if _, err := captureForArea(Context{ExtractGrabArea: extract.LastOutput}); !errors.Is(err, errNoCommandOutput) {
+		t.Fatalf("captureForArea() error = %v, want errNoCommandOutput", err)
 	}
 }

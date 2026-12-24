@@ -8,16 +8,19 @@ const (
 	PaneHistory
 	Window
 	WindowHistory
+	// LastOutput is the output of the pane's most recent command, which
+	// tmux knows when the shell marks it with OSC 133.
+	LastOutput
 )
 
 // DefaultGrabArea is the grab area shown when the extract view first opens.
 const DefaultGrabArea = Viewport
 
 // grabAreaOrder is the cycle order.
-var grabAreaOrder = []GrabArea{Viewport, PaneHistory, Window, WindowHistory}
+var grabAreaOrder = []GrabArea{Viewport, PaneHistory, Window, WindowHistory, LastOutput}
 
 // GrabAreas returns the grab-area cycle order
-// (viewport→pane-history→window→window-history).
+// (viewport→pane-history→window→window-history→last-output).
 // Callers get a copy, so mutating the returned slice cannot corrupt the
 // package-level cycle order used by Next().
 func GrabAreas() []GrabArea { return append([]GrabArea(nil), grabAreaOrder...) }
@@ -32,13 +35,15 @@ func (a GrabArea) String() string {
 		return "window"
 	case WindowHistory:
 		return "window-history"
+	case LastOutput:
+		return "last-output"
 	default:
 		return "viewport"
 	}
 }
 
 // Next returns the next grab area in cycle order, wrapping after
-// WindowHistory.
+// LastOutput.
 func (a GrabArea) Next() GrabArea {
 	for i, o := range grabAreaOrder {
 		if o == a {

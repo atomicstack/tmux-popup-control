@@ -8,6 +8,7 @@ func TestGrabAreaString(t *testing.T) {
 		PaneHistory:   "pane-history",
 		Window:        "window",
 		WindowHistory: "window-history",
+		LastOutput:    "last-output",
 	}
 	for a, want := range cases {
 		if got := a.String(); got != want {
@@ -22,7 +23,7 @@ func TestGrabAreaString(t *testing.T) {
 }
 
 func TestGrabAreaNextWraps(t *testing.T) {
-	order := []GrabArea{Viewport, PaneHistory, Window, WindowHistory, Viewport}
+	order := []GrabArea{Viewport, PaneHistory, Window, WindowHistory, LastOutput, Viewport}
 	got := Viewport
 	for i := 1; i < len(order); i++ {
 		got = got.Next()
@@ -42,7 +43,7 @@ func TestDefaultGrabArea(t *testing.T) {
 // for the grab-area cycle order, and that callers cannot mutate package
 // state through the returned slice.
 func TestGrabAreasMatchesCycle(t *testing.T) {
-	want := []GrabArea{Viewport, PaneHistory, Window, WindowHistory}
+	want := []GrabArea{Viewport, PaneHistory, Window, WindowHistory, LastOutput}
 	got := GrabAreas()
 	if len(got) != len(want) {
 		t.Fatalf("GrabAreas() = %v, want %v", got, want)

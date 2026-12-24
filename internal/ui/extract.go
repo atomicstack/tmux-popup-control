@@ -86,7 +86,12 @@ func (m *Model) handleExtractReloadMsg(msg tea.Msg) tea.Cmd {
 		return nil
 	}
 	if reload.err != nil {
+		// The mode and area have already changed, so the tokens on screen
+		// belong to the previous ones: drop them and name the new pair.
 		m.errMsg = reload.err.Error()
+		current.UpdateItems(nil)
+		current.Subtitle = extractSubtitle(m.extractCategory, m.extractGrabArea)
+		m.syncViewport(current)
 		return nil
 	}
 	m.errMsg = ""

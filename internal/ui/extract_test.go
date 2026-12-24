@@ -1133,6 +1133,9 @@ func TestExtractAreaCtrlGOpensPopupAndAdvances(t *testing.T) {
 // TestExtractAreaCtrlGAdvancesWithWrap verifies repeated ctrl-g presses cycle
 // through the grab-area order and wrap from the last back to the first.
 func TestExtractAreaCtrlGAdvancesWithWrap(t *testing.T) {
+	t.Cleanup(menu.SetExtractFlaggedForTest(func(sock, target string) (string, error) {
+		return "P $ ls\nO /tmp/out.txt\nP $\n", nil
+	}))
 	restore := menu.SetExtractCaptureForTest(func(sock, target string) (string, error) {
 		return "please make build", nil
 	})
@@ -1152,15 +1155,22 @@ func TestExtractAreaCtrlGAdvancesWithWrap(t *testing.T) {
 	if got := h.Model().extractGrabArea; got != extract.WindowHistory {
 		t.Fatalf("after third ctrl-g area = %v, want window-history", got)
 	}
+	h.Send(ctrlG()) // advance to last-output
+	if got := h.Model().extractGrabArea; got != extract.LastOutput {
+		t.Fatalf("after fourth ctrl-g area = %v, want last-output", got)
+	}
 	h.Send(ctrlG()) // wraps back to viewport
 	if got := h.Model().extractGrabArea; got != extract.Viewport {
-		t.Fatalf("ctrl-g should wrap from window-history back to viewport, got %v", got)
+		t.Fatalf("ctrl-g should wrap from last-output back to viewport, got %v", got)
 	}
 }
 
 // TestExtractAreaPopupUpWrapsToPreviousArea verifies up from the first area
-// (viewport) wraps to the last (window-history), mirroring the mode popup.
+// (viewport) wraps to the last (last-output), mirroring the mode popup.
 func TestExtractAreaPopupUpWrapsToPreviousArea(t *testing.T) {
+	t.Cleanup(menu.SetExtractFlaggedForTest(func(sock, target string) (string, error) {
+		return "P $ ls\nO /tmp/out.txt\nP $\n", nil
+	}))
 	restore := menu.SetExtractCaptureForTest(func(sock, target string) (string, error) {
 		return "hello world", nil
 	})
@@ -1173,9 +1183,9 @@ func TestExtractAreaPopupUpWrapsToPreviousArea(t *testing.T) {
 	if h.Model().extractGrabArea != extract.Viewport {
 		t.Fatalf("up from pane-history should return to viewport, got %v", h.Model().extractGrabArea)
 	}
-	h.Send(tea.KeyPressMsg{Code: tea.KeyUp}) // up wraps to the last area (window-history)
-	if h.Model().extractGrabArea != extract.WindowHistory {
-		t.Fatalf("up from viewport should wrap to window-history, got %v", h.Model().extractGrabArea)
+	h.Send(tea.KeyPressMsg{Code: tea.KeyUp}) // up wraps to the last area (last-output)
+	if h.Model().extractGrabArea != extract.LastOutput {
+		t.Fatalf("up from viewport should wrap to last-output, got %v", h.Model().extractGrabArea)
 	}
 }
 
@@ -1411,5 +1421,45 @@ func TestExtractAreaAnchorColMatchesAreaValueColumn(t *testing.T) {
 	}
 	if got := h.Model().extractAreaAnchorCol(); got != idx {
 		t.Fatalf("extractAreaAnchorCol() = %d, want %d (column of %q on the subtitle line %q)", got, idx, "viewport", subtitleLine)
+	}
+}
+
+// TestExtractLastOutputWithoutMarksShowsWhy verifies that picking last-output
+// for a pane with no OSC 133 marks leaves a coherent view: the area reads
+// last-output, the tokens of the previous area are gone, the reason is shown,
+// and ctrl-g still moves on to the next area.
+func TestExtractLastOutputWithoutMarksShowsWhy(t *testing.T) {
+	t.Cleanup(menu.SetExtractCaptureForTest(func(sock, target string) (string, error) {
+		return "stale-token", nil
+	}))
+	t.Cleanup(menu.SetExtractFlaggedForTest(func(sock, target string) (string, error) {
+		return "- $ ls\n- stale-token\n", nil
+	}))
+	m := NewModel(ModelConfig{Width: 80, Height: 24, RootMenu: "extract", SocketPath: "x"})
+	h := NewHarness(m)
+
+	h.Send(ctrlG())                          // open the area popup on pane-history
+	h.Send(tea.KeyPressMsg{Code: tea.KeyUp}) // viewport
+	h.Send(tea.KeyPressMsg{Code: tea.KeyUp}) // wraps to last-output
+	if got := h.Model().extractGrabArea; got != extract.LastOutput {
+		t.Fatalf("area = %v, want last-output", got)
+	}
+	current := h.Model().currentLevel()
+	if len(current.Items) != 0 {
+		t.Errorf("items = %v, want none: they belong to the previous area", current.Items)
+	}
+	if !strings.Contains(ansi.Strip(current.Subtitle), "area: last-output") {
+		t.Errorf("subtitle = %q, want it to name last-output", ansi.Strip(current.Subtitle))
+	}
+	if !strings.Contains(h.Model().errMsg, "OSC 133") {
+		t.Errorf("errMsg = %q, want the reason", h.Model().errMsg)
+	}
+
+	h.Send(ctrlG()) // on to viewport again
+	if got := h.Model().extractGrabArea; got != extract.Viewport {
+		t.Fatalf("area after ctrl-g = %v, want viewport", got)
+	}
+	if h.Model().errMsg != "" || len(h.Model().currentLevel().Items) == 0 {
+		t.Errorf("viewport after the failed area: errMsg %q, items %v", h.Model().errMsg, h.Model().currentLevel().Items)
 	}
 }

@@ -37,6 +37,20 @@ func CaptureScrollback(socketPath, target string) (string, error) {
 	})
 }
 
+// CaptureFlaggedScrollback returns the full scrollback of target with each
+// line's flags in front of it (`capture-pane -F`): "O" on the first line of a
+// command's output and "P" on a prompt line when the shell marks them with
+// OSC 133, "W" on a line that wraps into the next. Lines are not joined, since
+// a joined line would carry the next line's flags in the middle of its text;
+// extract.LastCommandOutput does the joining.
+func CaptureFlaggedScrollback(socketPath, target string) (string, error) {
+	client, err := newTmux(socketPath)
+	if err != nil {
+		return "", err
+	}
+	return client.Command("capture-pane", "-p", "-F", "-S", "-", "-t", target)
+}
+
 // WindowPaneIDs returns the pane ids of the window containing paneTarget,
 // ordered by pane index ascending.
 func WindowPaneIDs(socketPath, paneTarget string) ([]string, error) {
