@@ -171,23 +171,11 @@ func (m *Model) handleEnterKey() tea.Cmd {
 					current.LastCursor = current.Cursor
 					m.errMsg = ""
 					m.forceClearInfo()
-					lvl := newLevel(child.ID, item.Label, m.commandItemsCache, child)
-					m.applyNodeSettings(lvl)
-					m.syncViewport(lvl)
-					m.stack = append(m.stack, lvl)
+					m.stack = append(m.stack, m.buildLevel(child.ID, child, item.Label, m.commandItemsCache))
 					return nil
 				}
 				current.LastCursor = current.Cursor
-				if child.ID == extractLevelID {
-					// Reset the active category before the loader is
-					// dispatched so the async load reads the reset value,
-					// not a stale category from a previous visit. Also bump
-					// extractSeq so any ctrl-f reload still in flight from a
-					// prior visit is invalidated (see handleExtractReloadMsg).
-					m.extractCategory = extract.DefaultCategory
-					m.extractGrabArea = extract.DefaultGrabArea
-					m.extractSeq++
-				}
+				m.prepareLevelEntry(child, false)
 				m.loading = true
 				m.pendingID = child.ID
 				m.pendingLabel = item.Label
@@ -492,35 +480,7 @@ func (m *Model) handleCategoryLoadedMsg(msg tea.Msg) tea.Cmd {
 	}
 	m.errMsg = ""
 	node, _ := m.registry.Find(update.id)
-	level := newLevel(update.id, update.title, update.items, node)
-	if update.id == "resurrect:restore-from" {
-		level.Subtitle = restoreRefreshDir(m.socketPath)
-	}
-	if update.id == "session:tree" {
-		allExpanded := strings.TrimSpace(m.menuArgs) == "expanded"
-		level.Data = menu.NewTreeState(allExpanded)
-		m.treeSessions = m.sessions.Entries()
-		m.treeWindows = m.windows.Entries()
-		m.treePanes = m.panes.Entries()
-		level.Cursor = m.initialSessionTreeCursor(level.Items)
-	}
-	if update.id == "window:pull-from-session" {
-		level.Data = menu.NewTreeState(false)
-		level.Cursor = 0
-		m.populatePullTreeData()
-	}
-	if update.id == windowMoveLevelID {
-		m.initWindowMove(level)
-	}
-	m.initFindLevel(level)
-	if update.id == extractLevelID {
-		// Category was already reset to DefaultCategory when navigation into
-		// extract was initiated (handleEnterKey / applyRootMenuOverride),
-		// before this loader ran. Only the header needs (re)rendering here.
-		level.Subtitle = extractSubtitle(m.extractCategory, m.extractGrabArea)
-	}
-	m.applyNodeSettings(level)
-	m.syncViewport(level)
+	level := m.buildLevel(update.id, node, update.title, update.items)
 	m.stack = append(m.stack, level)
 	cmd := m.ensurePreviewForLevel(level)
 	if update.id == "resurrect:restore-from" {
@@ -535,6 +495,58 @@ func (m *Model) handleCategoryLoadedMsg(msg tea.Msg) tea.Cmd {
 		m.clearInfo()
 	}
 	return cmd
+}
+
+// prepareLevelEntry resets the state a level's loader reads. Every way into
+// a level calls it before the loader runs: enter on a menu item, and a
+// direct invocation (--root-menu), which may also pass menu args.
+func (m *Model) prepareLevelEntry(node *menu.Node, direct bool) {
+	if node == nil || node.ID != extractLevelID {
+		return
+	}
+	// Reset the category and grab area so the loader does not read stale
+	// values from a previous visit, and bump extractSeq so a reload still in
+	// flight from that visit is dropped (see handleExtractReloadMsg). A
+	// direct invocation may name the grab area to open on in the menu args
+	// (the last-output key binding).
+	m.extractCategory = extract.DefaultCategory
+	m.extractGrabArea = extract.DefaultGrabArea
+	if direct {
+		m.extractGrabArea, _ = extract.ParseGrabArea(m.menuArgs)
+	}
+	m.extractSeq++
+}
+
+// buildLevel makes the level with the given id from its loaded items and runs the
+// per-level setup. It is the one place a level is built, whichever way it was
+// entered; the caller decides whether to push it or make it the root.
+func (m *Model) buildLevel(id string, node *menu.Node, title string, items []menu.Item) *level {
+	lvl := newLevel(id, title, items, node)
+	switch id {
+	case "resurrect:restore-from":
+		lvl.Subtitle = restoreRefreshDir(m.socketPath)
+	case "session:tree":
+		allExpanded := strings.TrimSpace(m.menuArgs) == "expanded"
+		lvl.Data = menu.NewTreeState(allExpanded)
+		m.treeSessions = m.sessions.Entries()
+		m.treeWindows = m.windows.Entries()
+		m.treePanes = m.panes.Entries()
+		lvl.Cursor = m.initialSessionTreeCursor(lvl.Items)
+	case "window:pull-from-session":
+		lvl.Data = menu.NewTreeState(false)
+		lvl.Cursor = 0
+		m.populatePullTreeData()
+	case windowMoveLevelID:
+		m.initWindowMove(lvl)
+	case extractLevelID:
+		// prepareLevelEntry already reset the category and grab area;
+		// only the bottom bar needs rendering.
+		lvl.Subtitle = extractSubtitle(m.extractCategory, m.extractGrabArea)
+	}
+	m.initFindLevel(lvl)
+	m.applyNodeSettings(lvl)
+	m.syncViewport(lvl)
+	return lvl
 }
 
 func (m *Model) applyNodeSettings(l *level) {
@@ -613,17 +625,7 @@ func (m *Model) applyRootMenuOverride(requested string) {
 		return
 	}
 
-	if node.ID == extractLevelID {
-		// Reset the active category before the loader runs (synchronously,
-		// here) so it reads the reset value rather than a stale category
-		// from a previous visit. Also bump extractSeq so any ctrl-f reload
-		// still in flight from a prior visit is invalidated (see
-		// handleExtractReloadMsg). A direct invocation may name the grab
-		// area to open on in the menu args (the last-output key binding).
-		m.extractCategory = extract.DefaultCategory
-		m.extractGrabArea, _ = extract.ParseGrabArea(m.menuArgs)
-		m.extractSeq++
-	}
+	m.prepareLevelEntry(node, true)
 
 	items := []menu.Item(nil)
 	if node.Loader != nil {
@@ -649,34 +651,7 @@ func (m *Model) applyRootMenuOverride(requested string) {
 
 	title := headerSegmentCleaner.Replace(node.ID)
 	title = strings.TrimSpace(title)
-	root := newLevel(node.ID, title, items, node)
-	if node.ID == "resurrect:restore-from" {
-		root.Subtitle = restoreRefreshDir(m.socketPath)
-	}
-	if node.ID == "session:tree" {
-		allExpanded := strings.TrimSpace(m.menuArgs) == "expanded"
-		root.Data = menu.NewTreeState(allExpanded)
-		m.treeSessions = m.sessions.Entries()
-		m.treeWindows = m.windows.Entries()
-		m.treePanes = m.panes.Entries()
-		root.Cursor = m.initialSessionTreeCursor(root.Items)
-	}
-	if node.ID == "window:pull-from-session" {
-		root.Data = menu.NewTreeState(false)
-		root.Cursor = 0
-		m.populatePullTreeData()
-	}
-	if node.ID == windowMoveLevelID {
-		m.initWindowMove(root)
-	}
-	m.initFindLevel(root)
-	if node.ID == extractLevelID {
-		// Category was already reset above, before the loader ran. Only the
-		// header needs (re)rendering here.
-		root.Subtitle = extractSubtitle(m.extractCategory, m.extractGrabArea)
-	}
-	m.applyNodeSettings(root)
-	m.syncViewport(root)
+	root := m.buildLevel(node.ID, node, title, items)
 	m.stack = []*level{root}
 	m.rootMenuID = node.ID
 
