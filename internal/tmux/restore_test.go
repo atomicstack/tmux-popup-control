@@ -11,28 +11,32 @@ import (
 // --- CreateSession ---
 
 func TestCreateSessionSuccess(t *testing.T) {
-	fake := &fakeClient{}
+	fake := &fakeClient{commandOutput: "$4:@9:0\n"}
 	withStubTmux(t, func(string) (tmuxClient, error) { return fake, nil })
 
-	if err := CreateSession(SessionSpec{SocketPath: "", Name: "mysession", Dir: "/tmp/work"}); err != nil {
+	id, err := CreateSession(SessionSpec{SocketPath: "", Name: "mysession", Dir: "/tmp/work"})
+	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if id != "$4" {
+		t.Errorf("session id = %q, want $4", id)
 	}
 	if len(fake.commandCalls) != 1 {
 		t.Fatalf("expected 1 command call, got %d", len(fake.commandCalls))
 	}
 	got := fmt.Sprintf("%v", fake.commandCalls[0])
-	want := "[new-session -d -s mysession -c /tmp/work]"
+	want := "[new-session -d -s mysession -c /tmp/work -P -F #{session_id}:#{window_id}:#{window_index}]"
 	if got != want {
 		t.Errorf("expected %s, got %s", want, got)
 	}
 }
 
 func TestCreateSessionWithCommand(t *testing.T) {
-	fake := &fakeClient{}
+	fake := &fakeClient{commandOutput: "$4:@9:0\n"}
 	withStubTmux(t, func(string) (tmuxClient, error) { return fake, nil })
 
 	cmd := "cat /tmp/pane.txt; exec bash"
-	if err := CreateSession(SessionSpec{SocketPath: "", Name: "mysession", Dir: "/tmp", Command: cmd}); err != nil {
+	if _, err := CreateSession(SessionSpec{SocketPath: "", Name: "mysession", Dir: "/tmp", Command: cmd}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	args := fake.commandCalls[0]
@@ -46,7 +50,7 @@ func TestCreateSessionError(t *testing.T) {
 	fake := &fakeClient{commandErr: wantErr}
 	withStubTmux(t, func(string) (tmuxClient, error) { return fake, nil })
 
-	err := CreateSession(SessionSpec{SocketPath: "", Name: "fail", Dir: "/tmp"})
+	_, err := CreateSession(SessionSpec{SocketPath: "", Name: "fail", Dir: "/tmp"})
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("expected %v, got %v", wantErr, err)
 	}
@@ -55,7 +59,7 @@ func TestCreateSessionError(t *testing.T) {
 func TestCreateSessionClientError(t *testing.T) {
 	wantErr := errors.New("connect failed")
 	withStubTmux(t, func(string) (tmuxClient, error) { return nil, wantErr })
-	err := CreateSession(SessionSpec{SocketPath: "", Name: "name", Dir: "/dir"})
+	_, err := CreateSession(SessionSpec{SocketPath: "", Name: "name", Dir: "/dir"})
 	if !errors.Is(err, wantErr) {
 		t.Fatalf("expected %v, got %v", wantErr, err)
 	}

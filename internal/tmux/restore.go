@@ -39,39 +39,36 @@ type PaneSpec struct {
 }
 
 // CreateSession creates a new tmux session with the given name, starting
-// directory, and optional startup command (for pane content restore).
-func CreateSession(spec SessionSpec) error {
+// directory, and optional startup command (for pane content restore). It
+// returns the session's tmux id ($N): tmux allows ":" and "." in a session
+// name, and an empty name, so the id is the only target that always works.
+func CreateSession(spec SessionSpec) (string, error) {
 	client, err := newTmux(spec.SocketPath)
 	if err != nil {
-		return err
+		return "", err
 	}
 	args := []string{"new-session", "-d", "-s", literalName(spec.Name)}
 	if spec.Dir != "" {
 		args = append(args, "-c", spec.Dir)
 	}
-	if spec.FirstWindowIndex != nil {
-		args = append(args, "-P", "-F", "#{window_id}:#{window_index}")
-	}
+	args = append(args, "-P", "-F", "#{session_id}:#{window_id}:#{window_index}")
 	if spec.Command != "" {
 		args = append(args, spec.Command)
 	}
-	if spec.FirstWindowIndex == nil {
-		_, err = client.Command(args...)
-		return err
-	}
-	windowInfo, err := client.Command(args...)
+	created, err := client.Command(args...)
 	if err != nil {
-		return err
+		return "", err
 	}
-	windowID, currentIndex, ok := strings.Cut(strings.TrimSpace(windowInfo), ":")
-	if !ok {
-		return fmt.Errorf("invalid new session window %q", windowInfo)
+	fields := strings.Split(strings.TrimSpace(created), ":")
+	if len(fields) != 3 {
+		return "", fmt.Errorf("invalid new session %q", created)
 	}
-	if currentIndex == strconv.Itoa(*spec.FirstWindowIndex) {
-		return nil
+	sessionID, windowID, currentIndex := fields[0], fields[1], fields[2]
+	if spec.FirstWindowIndex == nil || currentIndex == strconv.Itoa(*spec.FirstWindowIndex) {
+		return sessionID, nil
 	}
-	_, err = client.Command("move-window", "-s", windowID, "-t", fmt.Sprintf("%s:%d", spec.Name, *spec.FirstWindowIndex))
-	return err
+	_, err = client.Command("move-window", "-s", windowID, "-t", fmt.Sprintf("%s:%d", sessionID, *spec.FirstWindowIndex))
+	return sessionID, err
 }
 
 // CreateWindow creates a new window at the given index within a session.

@@ -27,7 +27,7 @@ func TestRestoreNamesKeepFormatCharactersIntegration(t *testing.T) {
 		sessionName = "lit #S #{pane_id} c#"
 		windowName  = "win #S #{window_id} #T x#"
 	)
-	if err := CreateSession(SessionSpec{SocketPath: socket, Name: sessionName}); err != nil {
+	if _, err := CreateSession(SessionSpec{SocketPath: socket, Name: sessionName}); err != nil {
 		t.Fatalf("CreateSession: %v", err)
 	}
 	sessions := tmuxLines(t, socket, "list-sessions", "-F", "#{session_id}\t#{session_name}")

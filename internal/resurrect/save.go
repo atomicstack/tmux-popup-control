@@ -268,7 +268,14 @@ func runSave(ctx context.Context, cfg Config, ch chan<- ProgressEvent) error {
 				var paneIDs []string
 				for _, p := range panes {
 					paneIDs = append(paneIDs, p.ID)
-					content, err := saveDeps.CapturePaneContents(cfg.SocketPath, p.ID)
+					// p.ID is "session:window.pane", which tmux cannot
+					// resolve when the session name holds ":" or ".";
+					// it stays the archive key, the pane id is the target.
+					target := p.PaneID
+					if target == "" {
+						target = p.ID
+					}
+					content, err := saveDeps.CapturePaneContents(cfg.SocketPath, target)
 					if err != nil {
 						return fmt.Errorf("capturing pane %s: %w", p.ID, err)
 					}

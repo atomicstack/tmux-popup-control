@@ -646,7 +646,7 @@ func TestSaveSkipsPopupPane(t *testing.T) {
 	if want := `{"L":{"h":66,"i":0,"t":"p","w":195,"x":0,"y":0},"V":2}`; win.Layout != want {
 		t.Fatalf("layout = %s, want %s", win.Layout, want)
 	}
-	if len(captured) != 1 || captured[0] != "alpha:0.0" {
-		t.Fatalf("captured = %q, want only alpha:0.0", captured)
+	if len(captured) != 1 || captured[0] != "%pane0" {
+		t.Fatalf("captured = %q, want only the tiled pane, by pane id", captured)
 	}
 }
