@@ -235,12 +235,9 @@ func TestSaveDoesNotPublishBeforeArchive(t *testing.T) {
 	dir := t.TempDir()
 	t.Cleanup(withFetchSessionsFn(func(string) (tmux.SessionSnapshot, error) { return makeSessions("alpha"), nil }))
 	t.Cleanup(withFetchWindowsFn(func(string) (tmux.WindowSnapshot, error) { return makeWindows("alpha", 0), nil }))
-	t.Cleanup(withFetchPanesFn(func(string) (tmux.PaneSnapshot, error) {
-		snap := makePanes("alpha", 0)
-		snap.Panes[0].ID = "bad\x00pane"
-		return snap, nil
-	}))
+	t.Cleanup(withFetchPanesFn(func(string) (tmux.PaneSnapshot, error) { return makePanes("alpha", 0), nil }))
 	t.Cleanup(withCapturePaneContentsFn(func(string, string) (string, error) { return "content", nil }))
+	t.Cleanup(withWritePaneArchiveFn(func(string, map[string]string) error { return errors.New("disk full") }))
 	t.Cleanup(withClientInfoFn(func(string, string) (string, string) { return "", "" }))
 	var saveErr error
 	for ev := range Save(t.Context(), Config{SaveDir: dir, CapturePaneContents: true}) {

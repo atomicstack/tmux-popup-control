@@ -6,11 +6,20 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 )
+
+// paneArchiveEntry is the archive entry name for a pane key
+// ("session:window.pane"). A session name may hold "/" or start with "..",
+// which as a file name would be a nested, absolute or escaping path, so the
+// key is escaped into a single path segment.
+func paneArchiveEntry(key string) string {
+	return url.PathEscape(key)
+}
 
 // WritePaneArchive creates a .tar.gz archive at path containing one entry per
 // pane. The key in contents is used as the tar entry filename (e.g. "dev:0.1")

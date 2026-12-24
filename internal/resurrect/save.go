@@ -18,6 +18,7 @@ type SaveDeps struct {
 	CapturePaneContents func(socket, target string) (string, error)
 	QueryWindowOptions  func(socket string) (map[string]bool, error)
 	ClientInfo          func(socket, clientID string) (clientSession, clientLastSession string)
+	WritePaneArchive    func(path string, contents map[string]string) error
 }
 
 var saveDeps = SaveDeps{
@@ -28,7 +29,8 @@ var saveDeps = SaveDeps{
 	QueryWindowOptions: func(string) (map[string]bool, error) {
 		return map[string]bool{}, nil
 	},
-	ClientInfo: tmux.ClientSessionInfo,
+	ClientInfo:       tmux.ClientSessionInfo,
+	WritePaneArchive: WritePaneArchive,
 }
 
 // with* helpers replace the package-level vars for the duration of a test and
@@ -50,6 +52,12 @@ func withFetchPanesFn(fn func(string) (tmux.PaneSnapshot, error)) func() {
 	orig := saveDeps.FetchPanes
 	saveDeps.FetchPanes = fn
 	return func() { saveDeps.FetchPanes = orig }
+}
+
+func withWritePaneArchiveFn(fn func(path string, contents map[string]string) error) func() {
+	orig := saveDeps.WritePaneArchive
+	saveDeps.WritePaneArchive = fn
+	return func() { saveDeps.WritePaneArchive = orig }
 }
 
 func withCapturePaneContentsFn(fn func(socket, target string) (string, error)) func() {
@@ -279,7 +287,7 @@ func runSave(ctx context.Context, cfg Config, ch chan<- ProgressEvent) error {
 					if err != nil {
 						return fmt.Errorf("capturing pane %s: %w", p.ID, err)
 					}
-					paneContents[p.ID] = strings.TrimRight(content, "\n") + "\n"
+					paneContents[paneArchiveEntry(p.ID)] = strings.TrimRight(content, "\n") + "\n"
 				}
 
 				step += len(panes)
@@ -319,7 +327,7 @@ func runSave(ctx context.Context, cfg Config, ch chan<- ProgressEvent) error {
 		}) {
 			return ctx.Err()
 		}
-		if err := WritePaneArchive(archivePath, paneContents); err != nil {
+		if err := saveDeps.WritePaneArchive(archivePath, paneContents); err != nil {
 			return fmt.Errorf("writing pane archive: %w", err)
 		}
 	}

@@ -40,7 +40,7 @@ func TestRestoreSessionsWithAwkwardNamesIntegration(t *testing.T) {
 		contents bool
 	}
 	var variants []variant
-	for _, name := range []string{"a.b:c", "1:2", "", "a/b"} {
+	for _, name := range []string{"a.b:c", "1:2", "", "a/b", "/abs", "../up"} {
 		variants = append(variants, variant{name, false}, variant{name, true})
 	}
 	for _, v := range variants {

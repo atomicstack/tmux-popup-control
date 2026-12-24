@@ -418,9 +418,12 @@ func preparePaneContent(cfg Config, file string) (string, func(string, int, int)
 
 	lookup := func(sessName string, winIdx, paneIdx int) string {
 		paneKey := fmt.Sprintf("%s:%d.%d", sessName, winIdx, paneIdx)
-		path := filepath.Join(contentDir, paneKey)
-		if _, statErr := os.Stat(path); statErr == nil {
-			return paneStartupCommand(path, paneReplayWaitChannel(sessName, winIdx, paneIdx), defaultCmd, tmuxCmd, cfg.SocketPath)
+		// Archives written before entry names were escaped use the key as is.
+		for _, entry := range []string{paneArchiveEntry(paneKey), paneKey} {
+			path := filepath.Join(contentDir, entry)
+			if info, statErr := os.Stat(path); statErr == nil && info.Mode().IsRegular() {
+				return paneStartupCommand(path, paneReplayWaitChannel(sessName, winIdx, paneIdx), defaultCmd, tmuxCmd, cfg.SocketPath)
+			}
 		}
 		return ""
 	}
