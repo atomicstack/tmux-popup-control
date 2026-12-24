@@ -60,3 +60,11 @@ func TestBuildFlatMenuListsEveryActionUnderItsCategory(t *testing.T) {
 		t.Error("extract is a root entry and has no nested original")
 	}
 }
+
+// Every level listing windows of other sessions must rebuild when windows
+// change; window:link used to keep the list it was opened with.
+func TestWindowLinkIsALiveLevel(t *testing.T) {
+	if _, ok := LiveLevelItems("window:link"); !ok {
+		t.Fatal("window:link is not in the live level table")
+	}
+}

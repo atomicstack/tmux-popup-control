@@ -119,7 +119,7 @@ func TestPaneSwitchItemsIncludeCurrent(t *testing.T) {
 func TestLiveLevelsTable(t *testing.T) {
 	want := map[LiveSource][]string{
 		LiveSessions: {"session:switch", "session:rename", "session:detach", "session:kill", "window:push-to-session"},
-		LiveWindows:  {"window:switch", "window:swap", "window:kill"},
+		LiveWindows:  {"window:switch", "window:swap", "window:kill", "window:link"},
 		LivePanes:    {"pane:switch", "pane:break", "pane:join", "pane:swap", "pane:kill", "pane:rename"},
 	}
 	reg := BuildRegistry()

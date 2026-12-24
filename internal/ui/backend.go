@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -155,9 +154,7 @@ func (m *Model) applyBackendEvent(evt backend.Event) tea.Cmd {
 	}
 
 	if res.WindowsUpdated {
-		if m.pendingWindowSwap != nil && !slices.ContainsFunc(ctx.Windows, func(entry menu.WindowEntry) bool { return entry.ID == m.pendingWindowSwap.ID }) {
-			m.pendingWindowSwap = nil
-		}
+		m.refreshSwapTargets(windowSwap)
 		m.refreshLiveLevels(ctx, menu.LiveWindows)
 		m.rebuildPullTree()
 		if focusCmd := m.applyDeferredWindowRename(ctx); focusCmd != nil {
@@ -169,9 +166,7 @@ func (m *Model) applyBackendEvent(evt backend.Event) tea.Cmd {
 	}
 
 	if res.PanesUpdated {
-		if m.pendingPaneSwap != nil && !slices.ContainsFunc(ctx.Panes, func(entry menu.PaneEntry) bool { return entry.ID == m.pendingPaneSwap.ID }) {
-			m.pendingPaneSwap = nil
-		}
+		m.refreshSwapTargets(paneSwap)
 		m.refreshLiveLevels(ctx, menu.LivePanes)
 		m.findInvalidate()
 		if m.paneForm != nil {

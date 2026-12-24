@@ -39,6 +39,7 @@ var liveLevels = []LiveLevel{
 	{ID: "window:switch", Source: LiveWindows, Items: WindowSwitchItems},
 	{ID: "window:swap", Source: LiveWindows, Items: WindowSwapItems},
 	{ID: "window:kill", Source: LiveWindows, Items: WindowSwapItems},
+	{ID: "window:link", Source: LiveWindows, Items: WindowLinkItems},
 
 	{ID: "pane:switch", Source: LivePanes, Items: PaneSwitchItems},
 	{ID: "pane:break", Source: LivePanes, Items: PaneBreakItems},

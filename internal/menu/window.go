@@ -195,6 +195,11 @@ func buildWindowOrderKey(entry WindowEntry) windowOrderKey {
 }
 
 func loadWindowLinkMenu(ctx Context) ([]Item, error) {
+	return WindowLinkItems(ctx), nil
+}
+
+// WindowLinkItems lists the windows of every session but the current one.
+func WindowLinkItems(ctx Context) []Item {
 	items := make([]Item, 0, len(ctx.Windows))
 	for _, entry := range ctx.Windows {
 		if entry.Session == ctx.CurrentWindowSession {
@@ -202,7 +207,7 @@ func loadWindowLinkMenu(ctx Context) ([]Item, error) {
 		}
 		items = append(items, windowItemFromEntry(entry))
 	}
-	return items, nil
+	return items
 }
 
 func loadWindowPullFromSessionMenu(ctx Context) ([]Item, error) {

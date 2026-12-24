@@ -129,27 +129,10 @@ func (m *Model) handleEnterKey() tea.Cmd {
 		current.SetFilter("", 0)
 		m.kickPreviewBlinkOnFilterChange(current, beforeCursor)
 	}
-	if current.ID == "window:swap-target" && m.pendingWindowSwap != nil {
-		first := *m.pendingWindowSwap
-		m.pendingWindowSwap = nil
-		m.stack = m.stack[:len(m.stack)-1]
-		m.loading = true
-		m.pendingID = "window:swap"
-		m.pendingLabel = fmt.Sprintf("%s ↔ %s", first.Label, item.Label)
-		m.errMsg = ""
-		m.forceClearInfo()
-		return menu.WindowSwapCommand(ctx, first, item)
-	}
-	if current.ID == "pane:swap-target" && m.pendingPaneSwap != nil {
-		first := *m.pendingPaneSwap
-		m.pendingPaneSwap = nil
-		m.stack = m.stack[:len(m.stack)-1]
-		m.loading = true
-		m.pendingID = "pane:swap"
-		m.pendingLabel = fmt.Sprintf("%s ↔ %s", first.Label, item.Label)
-		m.errMsg = ""
-		m.forceClearInfo()
-		return menu.PaneSwapCommand(ctx, first, item)
+	for _, kind := range []swapKind{windowSwap, paneSwap} {
+		if cmd, ok := m.finishSwap(kind, ctx, item); ok {
+			return cmd
+		}
 	}
 	node := current.Node
 	if node == nil {
@@ -671,62 +654,4 @@ func (m *Model) currentLevel() *level {
 		return nil
 	}
 	return m.stack[len(m.stack)-1]
-}
-
-func (m *Model) startWindowSwap(prompt menu.WindowSwapPrompt) {
-	parent := m.currentLevel()
-	label := prompt.First.Label
-	for _, entry := range m.windows.Entries() {
-		if entry.ID == prompt.First.ID {
-			label = entry.Label
-			break
-		}
-	}
-	entries := m.windows.Entries()
-	items := make([]menu.Item, 0, len(entries))
-	for _, entry := range entries {
-		if entry.ID == prompt.First.ID {
-			continue
-		}
-		items = append(items, menu.Item{ID: entry.ID, Label: entry.Label})
-	}
-	if len(items) == 0 {
-		m.setInfo("No windows available to swap with.")
-		return
-	}
-	level := newLevel("window:swap-target", fmt.Sprintf("Swap %s with…", label), items, nil)
-	if parent != nil {
-		parent.LastCursor = parent.Cursor
-	}
-	m.pendingWindowSwap = &menu.Item{ID: prompt.First.ID, Label: label}
-	m.stack = append(m.stack, level)
-}
-
-func (m *Model) startPaneSwap(prompt menu.PaneSwapPrompt) {
-	parent := m.currentLevel()
-	label := prompt.First.Label
-	for _, entry := range m.panes.Entries() {
-		if entry.ID == prompt.First.ID {
-			label = entry.Label
-			break
-		}
-	}
-	entries := m.panes.Entries()
-	items := make([]menu.Item, 0, len(entries))
-	for _, entry := range entries {
-		if entry.ID == prompt.First.ID {
-			continue
-		}
-		items = append(items, menu.Item{ID: entry.ID, Label: entry.Label})
-	}
-	if len(items) == 0 {
-		m.setInfo("No panes available to swap with.")
-		return
-	}
-	level := newLevel("pane:swap-target", fmt.Sprintf("Swap %s with…", label), items, nil)
-	if parent != nil {
-		parent.LastCursor = parent.Cursor
-	}
-	m.pendingPaneSwap = &menu.Item{ID: prompt.First.ID, Label: label}
-	m.stack = append(m.stack, level)
 }
