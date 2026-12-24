@@ -354,6 +354,16 @@ type paneLine struct {
 	programName  string
 }
 
+// paneCommandFormat is the command in the default pane label. A shell with
+// OSC 133 integration tells tmux the command line it runs and how it ended:
+// while such a command runs the label shows its command line (cut at 48
+// columns) in place of the bare process name, and after a failure it adds
+// " [exit N]". A pane whose shell reports nothing shows the process name.
+// Runs of spaces in the command line are collapsed: the tree view finds the
+// end of the command by the double space that follows it.
+const paneCommandFormat = "#{?#{&&:#{pane_command_running},#{pane_command_line}},#{=/48/…:#{s/  +/ /:pane_command_line}},#{pane_current_command}}" +
+	"#{?pane_command_status, [exit #{pane_command_status}],}"
+
 // paneProgramStatusFormat follows the command in the default pane label with
 // the OSC 7501 program status, e.g. " [claude blocked (permission)]", and with
 // nothing for a pane whose program reports none. It sits near the front so a
@@ -415,7 +425,7 @@ func fetchPaneLines(ctx context.Context, socketPath string, client tmuxClient) (
 	filter := strings.TrimSpace(Option(socketPath, "TMUX_POPUP_CONTROL_PANE_FILTER", "@tmux-popup-control-pane-filter"))
 	formatExpr := strings.TrimSpace(Option(socketPath, "TMUX_POPUP_CONTROL_PANE_FORMAT", "@tmux-popup-control-pane-format"))
 	if formatExpr == "" {
-		formatExpr = "[#{window_name}:#{pane_title}] #{pane_current_command}" + paneProgramStatusFormat + "  [#{pane_width}x#{pane_height}] [history #{history_size}/#{history_limit}, #{history_bytes} bytes] #{?pane_active,[active],[inactive]}"
+		formatExpr = "[#{window_name}:#{pane_title}] " + paneCommandFormat + paneProgramStatusFormat + "  [#{pane_width}x#{pane_height}] [history #{history_size}/#{history_limit}, #{history_bytes} bytes] #{?pane_active,[active],[inactive]}"
 	}
 	labelFormat := fmt.Sprintf("#S:#{window_index}.#{pane_index}: %s", formatExpr)
 	format := fmt.Sprintf("#{pane_id}\t#{window_id}\t#{session_id}\t#S:#{window_index}.#{pane_index}\t%s\t#{session_name}\t#{window_name}\t#{window_index}\t#{pane_index}\t#{?pane_active&&window_active&&session_attached,1,0}\t#{?%s,1,0}\t#{pane_program_state}\t#{pane_program_kind}\t#{pane_program_name}", labelFormat, PopupPaneOption)

@@ -149,6 +149,10 @@ list plus the env vars and tmux options that override each default.
 - **Resize** panes (left/right/up/down)
 - **Capture** pane scrollback to file with configurable template path
   (supports tmux format variables and strftime tokens)
+- **Running command** in pane labels: when the shell marks its commands with
+  OSC 133, a pane shows the command line it is running (`make test` rather
+  than `make`) in every pane list and in the tree, so you can filter panes by
+  what they run; a pane whose last command failed shows `[exit N]`
 - **Program status** in pane labels: a pane whose program reports OSC 7501
   status shows it after the command, e.g. `[claude blocked (permission)]`, in
   every pane list and in the tree; type `blocked` to filter for the panes that
