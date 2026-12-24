@@ -59,9 +59,20 @@ func (l *Level) IndexOf(id string) int {
 // UpdateItems refreshes the level items while preserving selections if possible.
 func (l *Level) UpdateItems(items []menu.Item) {
 	prevOffset := l.ViewportOffset
+	// Remember the item under the cursor, not its row: rows shift when an
+	// entry appears or vanishes above it.
+	anchor := ""
+	if l.Cursor >= 0 && l.Cursor < len(l.Items) {
+		anchor = l.Items[l.Cursor].ID
+	}
 	l.Full = CloneItems(items)
 	l.CleanupSelections()
 	l.applyFilter()
+	if anchor != "" {
+		if idx := slices.IndexFunc(l.Items, func(item menu.Item) bool { return item.ID == anchor }); idx >= 0 {
+			l.Cursor = idx
+		}
+	}
 	if len(l.Items) == 0 {
 		l.ViewportOffset = 0
 		return
