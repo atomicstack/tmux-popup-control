@@ -54,6 +54,50 @@ func TestRestoreNamesKeepFormatCharactersIntegration(t *testing.T) {
 	}
 }
 
+// Renames go through gotmuxcc, which since v0.7.0 stores names as given: a
+// new name or pane title holding format characters must not be expanded.
+func TestRenamesKeepFormatCharactersIntegration(t *testing.T) {
+	testutil.RequireTmux(t)
+	socket, cleanup, logDir := testutil.StartTmuxServer(t)
+	defer cleanup()
+	t.Cleanup(func() {
+		testutil.AssertNoServerCrash(t, logDir)
+	})
+	Shutdown()
+	defer Shutdown()
+
+	if err := exec.Command("tmux", "-S", socket, "new-session", "-d", "-s", "plain", "-n", "first").Run(); err != nil {
+		t.Fatalf("new-session: %v", err)
+	}
+	ids := strings.Split(tmuxLines(t, socket, "display-message", "-p", "-t", "=plain:", "#{session_id}\t#{window_id}\t#{pane_id}")[0], "\t")
+	if len(ids) != 3 {
+		t.Fatalf("unexpected ids %q", ids)
+	}
+	sessionID, windowID, paneID := ids[0], ids[1], ids[2]
+	t.Cleanup(func() {
+		_ = exec.Command("tmux", "-S", socket, "kill-session", "-t", sessionID).Run()
+	})
+
+	const (
+		sessionName = "ren #S #{pane_id} c#"
+		windowName  = "ren #W #{window_id} x#"
+		paneTitle   = "ren #T #{session_name} y#"
+	)
+	if err := RenameSession(socket, sessionID, sessionName); err != nil {
+		t.Fatalf("RenameSession: %v", err)
+	}
+	if err := RenameWindow(socket, windowID, windowName); err != nil {
+		t.Fatalf("RenameWindow: %v", err)
+	}
+	if err := RenamePane(socket, paneID, paneTitle); err != nil {
+		t.Fatalf("RenamePane: %v", err)
+	}
+	got := tmuxLines(t, socket, "display-message", "-p", "-t", paneID, "#{session_name}\t#{window_name}\t#{pane_title}")[0]
+	if want := sessionName + "\t" + windowName + "\t" + paneTitle; got != want {
+		t.Errorf("names after rename = %q, want %q", got, want)
+	}
+}
+
 func tmuxLines(t *testing.T, socket string, args ...string) []string {
 	t.Helper()
 	out, err := exec.Command("tmux", append([]string{"-S", socket}, args...)...).Output()
