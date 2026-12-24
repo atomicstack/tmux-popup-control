@@ -55,7 +55,7 @@ func CreateSession(spec SessionSpec) (string, error) {
 	if spec.Command != "" {
 		args = append(args, spec.Command)
 	}
-	created, err := client.Command(args...)
+	created, err := spawnCommand(client, args...)
 	if err != nil {
 		return "", err
 	}
@@ -84,7 +84,7 @@ func CreateWindow(spec WindowSpec) error {
 	if spec.Command != "" {
 		args = append(args, spec.Command)
 	}
-	_, err = client.Command(args...)
+	_, err = spawnCommand(client, args...)
 	return err
 }
 
@@ -114,7 +114,7 @@ func SplitPane(spec PaneSpec) error {
 	if spec.Command != "" {
 		args = append(args, spec.Command)
 	}
-	_, err = client.Command(args...)
+	_, err = spawnCommand(client, args...)
 	return err
 }
 
@@ -133,7 +133,7 @@ func RespawnPane(spec PaneSpec) error {
 	if spec.Command != "" {
 		args = append(args, spec.Command)
 	}
-	_, err = client.Command(args...)
+	_, err = spawnCommand(client, args...)
 	return err
 }
 
