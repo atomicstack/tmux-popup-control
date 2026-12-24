@@ -216,28 +216,6 @@ func paneCursorPosition(client tmuxClient, target string) (int, int, int, bool) 
 	return cursorX, cursorY, paneHeight, true
 }
 
-func splitPreviewLines(text string, keepEmpty bool) []string {
-	if text == "" {
-		return nil
-	}
-	normalised := strings.ReplaceAll(text, "\r\n", "\n")
-	normalised = strings.ReplaceAll(normalised, "\r", "\n")
-	normalised = strings.TrimRight(normalised, "\n")
-	if normalised == "" {
-		return nil
-	}
-	raw := strings.Split(normalised, "\n")
-	lines := make([]string, 0, len(raw))
-	for _, line := range raw {
-		trimmed := strings.TrimRight(line, " \t")
-		if trimmed == "" && !keepEmpty {
-			continue
-		}
-		lines = append(lines, trimmed)
-	}
-	return lines
-}
-
 func splitPreviewLinesPreserveTrailing(text string) []string {
 	if text == "" {
 		return nil

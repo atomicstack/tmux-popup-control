@@ -237,16 +237,6 @@ func envOrBool(env map[string]string, key string, fallback bool) bool {
 	return parsed
 }
 
-// MustLoad returns configuration or exits.
-func MustLoad() Config {
-	cfg, err := Load()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "Configuration error: %v\n", err)
-		os.Exit(2)
-	}
-	return cfg
-}
-
 // Validate ensures required minimum configuration is present.
 func Validate(cfg Config) error {
 	// Additional validation hooks can be placed here as configuration evolves.

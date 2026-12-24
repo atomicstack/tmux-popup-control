@@ -107,10 +107,6 @@ func (m *Model) handleRenameForm(msg tea.Msg, form renameForm, quitOnCancel bool
 	return true, nil
 }
 
-func (m *Model) viewPaneForm() (string, int) {
-	return m.viewFormWithHeader(m.paneForm.Title(), m.paneForm.InputView(), m.paneForm.Help(), "")
-}
-
 func (m *Model) viewPaneFormWithHeader(header string) (string, int) {
 	return m.viewFormWithHeader(m.paneForm.Title(), m.paneForm.InputView(), m.paneForm.Help(), header)
 }

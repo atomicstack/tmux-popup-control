@@ -2,7 +2,6 @@ package testutil
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -120,45 +119,6 @@ func waitForExit(t *testing.T, ctx context.Context, exitFile string) string {
 			}
 			if code := strings.TrimSpace(string(data)); code != "" {
 				return code
-			}
-		}
-	}
-}
-
-func waitForRender(t *testing.T, ctx context.Context, socket, target, exitPath string) {
-	t.Helper()
-	loggedPaneMissing := false
-	loggedEmpty := false
-	for {
-		select {
-		case <-ctx.Done():
-			t.Fatalf("timeout waiting for render: %v", ctx.Err())
-		case <-time.After(50 * time.Millisecond):
-			if exitPath != "" {
-				if data, err := os.ReadFile(exitPath); err == nil {
-					code := strings.TrimSpace(string(data))
-					if code != "" && code != "0" {
-						t.Fatalf("tmux-popup-control exited early with code %s", code)
-					}
-				}
-			}
-			out, err := CapturePane(t, socket, target)
-			if err != nil {
-				if errors.Is(err, ErrPaneUnavailable) {
-					if !loggedPaneMissing {
-						t.Logf("waiting for pane %s to become available", target)
-						loggedPaneMissing = true
-					}
-					continue
-				}
-				t.Fatalf("capture-pane error: %v", err)
-			}
-			if out != "" {
-				return
-			}
-			if !loggedEmpty {
-				t.Logf("pane %s captured but empty, retrying", target)
-				loggedEmpty = true
 			}
 		}
 	}

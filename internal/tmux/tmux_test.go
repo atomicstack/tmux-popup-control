@@ -65,30 +65,6 @@ func withStubCommander(t *testing.T, fn func(name string, args ...string) comman
 	})
 }
 
-type stubWindowHandle struct {
-	selectCalls int
-	selectErr   error
-	renameArgs  []string
-	renameErr   error
-	killCalls   int
-	killErr     error
-}
-
-func (s *stubWindowHandle) Select() error {
-	s.selectCalls++
-	return s.selectErr
-}
-
-func (s *stubWindowHandle) Rename(name string) error {
-	s.renameArgs = append(s.renameArgs, name)
-	return s.renameErr
-}
-
-func (s *stubWindowHandle) Kill() error {
-	s.killCalls++
-	return s.killErr
-}
-
 type stubSessionHandle struct {
 	id          string
 	renameArgs  []string
@@ -132,7 +108,6 @@ type fakeClient struct {
 	lastSwitchOpts *gotmux.SwitchClientOptions
 	getSessions    map[string]*gotmux.Session
 	newErr         error
-	windowHandles  map[string]windowHandle
 	sessionHandles map[string]sessionHandle
 
 	// Pane operations.
@@ -425,27 +400,6 @@ func (f *fakeClient) Command(parts ...string) (string, error) {
 		return f.commandFn(cp...)
 	}
 	return f.commandOutput, f.commandErr
-}
-
-func (f *fakeClient) useWindowHandles(t *testing.T, handles map[string]*stubWindowHandle) {
-	t.Helper()
-	f.windowHandles = make(map[string]windowHandle, len(handles))
-	for id, handle := range handles {
-		f.windowHandles[id] = handle
-	}
-	prevFactory := newWindowHandle
-	newWindowHandle = func(w *gotmux.Window) windowHandle {
-		if w != nil {
-			if h, ok := f.windowHandles[w.Id]; ok {
-				return h
-			}
-		}
-		return prevFactory(w)
-	}
-	t.Cleanup(func() {
-		newWindowHandle = prevFactory
-		f.windowHandles = nil
-	})
 }
 
 func (f *fakeClient) useSessionHandles(t *testing.T, handles map[string]*stubSessionHandle) {

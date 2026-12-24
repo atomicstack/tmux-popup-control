@@ -25,12 +25,7 @@ func UpdatePullOneContext(ctx context.Context, p Plugin) error {
 	return nil
 }
 
-// UpdateSubmodulesOne updates submodules for a single plugin.
-func UpdateSubmodulesOne(p Plugin) error {
-	return UpdateSubmodulesOneContext(context.Background(), p)
-}
-
-// UpdateSubmodulesOneContext is the cancellable variant of UpdateSubmodulesOne.
+// UpdateSubmodulesOneContext updates submodules for a single plugin.
 func UpdateSubmodulesOneContext(ctx context.Context, p Plugin) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -44,12 +39,7 @@ func UpdateSubmodulesOneContext(ctx context.Context, p Plugin) error {
 	return nil
 }
 
-// UpdateOne pulls the latest changes for a single plugin and updates submodules.
-func UpdateOne(p Plugin) error {
-	return UpdateOneContext(context.Background(), p)
-}
-
-// UpdateOneContext is the cancellable variant of UpdateOne.
+// UpdateOneContext pulls the latest changes for a single plugin and updates submodules.
 func UpdateOneContext(ctx context.Context, p Plugin) error {
 	if err := ctx.Err(); err != nil {
 		return err

@@ -203,16 +203,6 @@ func (s *Span) AddAttr(key string, value any) {
 	s.attrs[key] = value
 }
 
-// AddAttrs appends multiple key/value pairs to the span payload.
-func (s *Span) AddAttrs(attrs map[string]any) {
-	if s == nil || !s.enabled {
-		return
-	}
-	for key, value := range attrs {
-		s.AddAttr(key, value)
-	}
-}
-
 // End records the span with an automatic ok/error outcome.
 func (s *Span) End(err error) {
 	if err != nil {

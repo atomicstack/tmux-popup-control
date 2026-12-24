@@ -499,19 +499,6 @@ func SessionDisplayName(entry SessionEntry) string {
 	return entry.Name
 }
 
-func sessionDisplayLabel(entry SessionEntry) string {
-	label := strings.TrimSpace(entry.Label)
-	if label == "" {
-		label = entry.Name
-	}
-	if entry.Current {
-		if !strings.HasPrefix(label, "[ current ]") {
-			label = "[ current ] " + label
-		}
-	}
-	return label
-}
-
 func SessionEntriesToItems(entries []SessionEntry) []Item {
 	items := make([]Item, 0, len(entries))
 	for _, entry := range entries {

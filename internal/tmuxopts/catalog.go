@@ -384,14 +384,6 @@ func (c *Catalog) AllNames() []string {
 	return names
 }
 
-// Pseudo returns the pseudo-option entries (e.g. @<name>).
-func (c *Catalog) Pseudo() []PseudoOption {
-	if c == nil {
-		return nil
-	}
-	return slices.Clone(c.pseudo)
-}
-
 // SharedDomains exposes the catalog's shared value spaces.
 func (c *Catalog) SharedDomains() SharedDomains {
 	if c == nil {
