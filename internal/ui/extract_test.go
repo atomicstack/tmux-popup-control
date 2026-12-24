@@ -1463,3 +1463,32 @@ func TestExtractLastOutputWithoutMarksShowsWhy(t *testing.T) {
 		t.Errorf("viewport after the failed area: errMsg %q, items %v", h.Model().errMsg, h.Model().currentLevel().Items)
 	}
 }
+
+// TestExtractMenuArgsPickInitialGrabArea verifies that a direct invocation
+// can open extract on a given grab area (the last-output key binding passes
+// --menu-args last-output), and that anything else keeps the default.
+func TestExtractMenuArgsPickInitialGrabArea(t *testing.T) {
+	t.Cleanup(menu.SetExtractCaptureForTest(func(sock, target string) (string, error) {
+		return "viewport-token", nil
+	}))
+	t.Cleanup(menu.SetExtractFlaggedForTest(func(sock, target string) (string, error) {
+		return "P $ old\nO old-token\nP $ new\nO new-token\nP $ \n", nil
+	}))
+
+	m := NewModel(ModelConfig{Width: 80, Height: 24, RootMenu: "extract", MenuArgs: "last-output", SocketPath: "x"})
+	if got := m.extractGrabArea; got != extract.LastOutput {
+		t.Fatalf("area = %v, want last-output", got)
+	}
+	current := m.currentLevel()
+	if len(current.Items) != 1 || current.Items[0].Label != "new-token" {
+		t.Errorf("items = %v, want only new-token", current.Items)
+	}
+	if !strings.Contains(ansi.Strip(current.Subtitle), "area: last-output") {
+		t.Errorf("subtitle = %q, want it to name last-output", ansi.Strip(current.Subtitle))
+	}
+
+	m = NewModel(ModelConfig{Width: 80, Height: 24, RootMenu: "extract", MenuArgs: "nonsense", SocketPath: "x"})
+	if got := m.extractGrabArea; got != extract.Viewport {
+		t.Errorf("area for unknown menu args = %v, want viewport", got)
+	}
+}

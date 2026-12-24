@@ -61,3 +61,17 @@ func TestGrabAreasMatchesCycle(t *testing.T) {
 		t.Fatalf("GrabAreas() copy semantics broken: mutating first result changed second call: %v", second)
 	}
 }
+
+func TestParseGrabArea(t *testing.T) {
+	for _, area := range GrabAreas() {
+		got, ok := ParseGrabArea(" " + area.String() + " ")
+		if !ok || got != area {
+			t.Errorf("ParseGrabArea(%q) = %v, %v, want %v, true", area.String(), got, ok, area)
+		}
+	}
+	for _, name := range []string{"", "expanded", "Last-Output"} {
+		if got, ok := ParseGrabArea(name); ok || got != DefaultGrabArea {
+			t.Errorf("ParseGrabArea(%q) = %v, %v, want the default, false", name, got, ok)
+		}
+	}
+}

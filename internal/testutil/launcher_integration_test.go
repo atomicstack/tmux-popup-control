@@ -183,3 +183,26 @@ func TestMainTmuxEnvVarsOverrideOptionsIntegration(t *testing.T) {
 		}
 	}
 }
+
+// TestExtractLastOutputBindingIntegration checks that main.tmux binds a key
+// that opens extract on the last-output grab area, next to the plain extract
+// binding.
+func TestExtractLastOutputBindingIntegration(t *testing.T) {
+	socket, cleanup, logDir := StartIsolatedTmuxServer(t)
+	defer cleanup()
+	t.Cleanup(func() { AssertNoServerCrash(t, logDir) })
+	installPlugin(t, socket)
+
+	for key, want := range map[string]string{
+		"Tab":  `--root-menu extract"`,
+		"BTab": `--root-menu extract --menu-args last-output"`,
+	} {
+		keys, err := TmuxCommand(socket, "list-keys", "-T", "prefix", key).Output()
+		if err != nil {
+			t.Fatalf("list-keys %s: %v", key, err)
+		}
+		if !strings.Contains(string(keys), want) {
+			t.Errorf("prefix %s is bound to %q, want it to end with %q", key, strings.TrimSpace(string(keys)), want)
+		}
+	}
+}

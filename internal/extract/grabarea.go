@@ -1,5 +1,7 @@
 package extract
 
+import "strings"
+
 // GrabArea selects which region of pane/window content a grab captures.
 type GrabArea int
 
@@ -51,4 +53,16 @@ func (a GrabArea) Next() GrabArea {
 		}
 	}
 	return DefaultGrabArea
+}
+
+// ParseGrabArea returns the grab area with the given name, as String prints
+// it. An unknown name gives the default area and false.
+func ParseGrabArea(name string) (GrabArea, bool) {
+	name = strings.TrimSpace(name)
+	for _, area := range grabAreaOrder {
+		if area.String() == name {
+			return area, true
+		}
+	}
+	return DefaultGrabArea, false
 }

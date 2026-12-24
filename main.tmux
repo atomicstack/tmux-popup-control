@@ -51,6 +51,7 @@ KEY_RESURRECT_RESTORE_FROM="$(key TMUX_POPUP_CONTROL_KEY_RESURRECT_RESTORE_FROM 
 KEY_SESSION_RENAME="$(key TMUX_POPUP_CONTROL_KEY_SESSION_RENAME key-session-rename '$')"
 KEY_WINDOW_RENAME="$(key TMUX_POPUP_CONTROL_KEY_WINDOW_RENAME key-window-rename ,)"
 KEY_EXTRACT="$(key TMUX_POPUP_CONTROL_KEY_EXTRACT key-extract Tab)"
+KEY_EXTRACT_LAST_OUTPUT="$(key TMUX_POPUP_CONTROL_KEY_EXTRACT_LAST_OUTPUT key-extract-last-output BTab)"
 
 # The popup launcher, stored as an option and expanded by each binding with
 # run-shell -C '#{E:@tmux-popup-control-launch} ...'. run-shell -C expands the
@@ -108,6 +109,7 @@ bind() {
   bind "$KEY_SESSION_RENAME" "Renames session via $BINARY_NAME" "--root-menu session:rename --menu-args #{q/a:session_name}"
   bind "$KEY_WINDOW_RENAME" "Renames window via $BINARY_NAME" "--root-menu window:rename --menu-args #{q/a:session_name}:#{window_index}"
   bind "$KEY_EXTRACT" "Extracts tokens from the current pane via $BINARY_NAME" "--root-menu extract"
+  bind "$KEY_EXTRACT_LAST_OUTPUT" "Extracts tokens from the last command's output via $BINARY_NAME" "--root-menu extract --menu-args last-output"
   # Re-sourcing replaces the monitor, and a monitor never fires for the
   # value it first sees, so a save that is already due runs straight away.
   printf 'set-hook -g -T -B %s %s\n' "'@tmux-popup-control-autosave::$AUTOSAVE_DUE'" "'$AUTOSAVE_NOW'"

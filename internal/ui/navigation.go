@@ -618,9 +618,10 @@ func (m *Model) applyRootMenuOverride(requested string) {
 		// here) so it reads the reset value rather than a stale category
 		// from a previous visit. Also bump extractSeq so any ctrl-f reload
 		// still in flight from a prior visit is invalidated (see
-		// handleExtractReloadMsg).
+		// handleExtractReloadMsg). A direct invocation may name the grab
+		// area to open on in the menu args (the last-output key binding).
 		m.extractCategory = extract.DefaultCategory
-		m.extractGrabArea = extract.DefaultGrabArea
+		m.extractGrabArea, _ = extract.ParseGrabArea(m.menuArgs)
 		m.extractSeq++
 	}
 
