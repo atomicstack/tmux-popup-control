@@ -985,14 +985,16 @@ func TestResizePaneValidation(t *testing.T) {
 	}
 	fake := &fakeClient{}
 	withStubTmux(t, func(string) (tmuxClient, error) { return fake, nil })
+	t.Setenv("TMUX_POPUP_CONTROL_PANE_ID", "")
+	if err := ResizePane("sock", "up", 3); err == nil || len(fake.commandCalls) != 0 {
+		t.Fatalf("expected an error and no command without a host pane, got err=%v calls=%v", err, fake.commandCalls)
+	}
+	t.Setenv("TMUX_POPUP_CONTROL_PANE_ID", "%7")
 	if err := ResizePane("sock", "up", 3); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(fake.commandCalls) != 1 ||
-		fake.commandCalls[0][0] != "resize-pane" ||
-		fake.commandCalls[0][1] != "-U" ||
-		fake.commandCalls[0][2] != "3" {
-		t.Fatalf("unexpected command calls %#v", fake.commandCalls)
+	if got, want := fmt.Sprint(fake.commandCalls), "[[resize-pane -t %7 -U 3]]"; got != want {
+		t.Fatalf("command calls = %s, want %s", got, want)
 	}
 }
 

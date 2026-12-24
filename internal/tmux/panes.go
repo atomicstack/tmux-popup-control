@@ -141,9 +141,9 @@ func ZoomWindow(socketPath string) error {
 	return err
 }
 
-// ResizePane resizes the current pane via control-mode.
-// No explicit pane target is used; tmux applies the resize to the
-// currently active pane.
+// ResizePane resizes the host pane, the one the popup was launched from. The
+// popup is a modal floating pane and tmux resolves an untargeted command to
+// it, so without the target resize-pane would resize the popup itself.
 func ResizePane(socketPath, direction string, amount int) error {
 	if amount <= 0 {
 		return fmt.Errorf("amount must be positive")
@@ -161,12 +161,16 @@ func ResizePane(socketPath, direction string, amount int) error {
 	default:
 		return fmt.Errorf("unknown direction %q", direction)
 	}
+	host := hostPaneID()
+	if host == "" {
+		return errNoHostPane
+	}
 	client, err := newTmux(socketPath)
 	if err != nil {
 		return err
 	}
 
-	_, err = client.Command("resize-pane", flag, strconv.Itoa(amount))
+	_, err = client.Command("resize-pane", "-t", host, flag, strconv.Itoa(amount))
 	return err
 }
 
