@@ -8,6 +8,7 @@ import (
 
 	"github.com/atomicstack/tmux-popup-control/internal/logging/events"
 	"github.com/atomicstack/tmux-popup-control/internal/menu"
+	"github.com/atomicstack/tmux-popup-control/internal/ui/form"
 )
 
 // doubleClickWindow is how close two clicks on the same row must be to count
@@ -248,12 +249,8 @@ func (m *Model) clickDropdownRow(cs *completionState, idx int) tea.Cmd {
 	return nil
 }
 
-// formCursorSetter is a form whose text cursor can be placed by column.
-type formCursorSetter interface {
-	SetCursorColumn(col int)
-}
-
-func (m *Model) activeFormInput() formCursorSetter {
+// activeForm returns the form the current mode is showing, or nil.
+func (m *Model) activeForm() form.Form {
 	switch {
 	case m.mode == ModePaneForm && m.paneForm != nil:
 		return m.paneForm
@@ -276,8 +273,8 @@ func (m *Model) handleFormClick(x, y int) tea.Cmd {
 		m.paneCaptureForm.ToggleEscSeqs()
 		return nil
 	}
-	if form := m.activeFormInput(); form != nil && y == m.hit.formInputRow {
-		form.SetCursorColumn(x)
+	if active := m.activeForm(); active != nil && y == m.hit.formInputRow {
+		active.SetCursorColumn(x)
 	}
 	return nil
 }

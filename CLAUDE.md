@@ -96,6 +96,7 @@ internal/tmux/            → gotmuxcc control-mode client (primary) + exec fall
 internal/menu/            → menu tree definitions, loaders, action handlers, refs.go (display id → tmux id)
 internal/ui/              → Bubble Tea Model; split across focused files
 internal/ui/state/        → Level type: items, cursor, filter, selection, viewport for one menu depth
+internal/ui/form/         → text-input forms (session, window rename, pane rename, pane capture, save-as) behind the Form interface
 internal/ui/command/      → command bus for menu action dispatch with trace logging
 internal/format/table/    → columnar table formatting with alignment
 internal/plugin/          → tmux plugin management (discover, install, update, uninstall, source)
@@ -150,7 +151,7 @@ The UI maintains a `stack []*level` where each level holds the current items, cu
 | `backend.go` | `waitForBackendEvent`, backend update dispatch; simple live levels rebuild via `menu.LiveLevels` (rows of `nodes.go` with a `Live` spec) |
 | `prompt.go` | filter / command prompt rendering |
 | `completion.go`, `completion_datasource.go`, `completion_options.go` | command-prompt tab completion: dropdown widget, live tmux data source, option/hook/value completion with colour swatches |
-| `forms.go` | rename/new-session/save-as/pane-capture forms |
+| `forms.go` | drives the rename/new-session/save-as/pane-capture forms; the forms themselves are `internal/ui/form` (one `Form` interface, five implementations) |
 | `preview.go` | async preview system (pane capture, tree, layout, plugin overview) |
 | `tree.go`, `treestyle.go` | hierarchical session/window/pane tree view; `TMUX_POPUP_CONTROL_TREE_STYLE` variants |
 | `window_move.go` | window move tree, kept live with backend updates |

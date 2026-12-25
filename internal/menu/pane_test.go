@@ -3,8 +3,6 @@ package menu
 import (
 	"testing"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/atomicstack/tmux-popup-control/internal/tmux"
 )
 
@@ -196,101 +194,6 @@ func TestPaneRenameCommandUsesStub(t *testing.T) {
 	res := msg.(ActionResult)
 	if res.Err != nil {
 		t.Fatalf("unexpected error: %v", res.Err)
-	}
-}
-
-func TestPaneRenameFormEnterReturnsCommand(t *testing.T) {
-	form := NewPaneRenameForm(PanePrompt{
-		Context: Context{
-			SocketPath: "sock",
-			Panes: []PaneEntry{
-				{ID: "s:1.0", PaneID: "%1", Label: "pane-label"},
-			},
-		},
-		Target:  "s:1.0",
-		Initial: "old-title",
-	})
-	cmd, done, cancel := form.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	if cancel {
-		t.Fatal("enter should not cancel")
-	}
-	if !done {
-		t.Fatal("enter should submit")
-	}
-	if cmd == nil {
-		t.Fatal("expected submit command from pane rename form")
-	}
-}
-
-func TestPaneCaptureFormToggleEscSeqs(t *testing.T) {
-	form := NewPaneCaptureForm(PaneCapturePrompt{
-		Context:  Context{CurrentPaneID: "%1"},
-		Template: "test.log",
-	})
-	if form.EscSeqs() {
-		t.Fatal("escSeqs should default to false")
-	}
-	form.Update(tea.KeyPressMsg{Code: tea.KeyTab})
-	if !form.EscSeqs() {
-		t.Fatal("escSeqs should be true after tab")
-	}
-	form.Update(tea.KeyPressMsg{Code: tea.KeyTab})
-	if form.EscSeqs() {
-		t.Fatal("escSeqs should be false after second tab")
-	}
-}
-
-func TestPaneCaptureFormEscCancels(t *testing.T) {
-	form := NewPaneCaptureForm(PaneCapturePrompt{
-		Context:  Context{CurrentPaneID: "%1"},
-		Template: "test.log",
-	})
-	_, done, cancel := form.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	if !cancel {
-		t.Fatal("esc should cancel")
-	}
-	if done {
-		t.Fatal("esc should not signal done")
-	}
-}
-
-func TestPaneCaptureFormEnterSubmits(t *testing.T) {
-	form := NewPaneCaptureForm(PaneCapturePrompt{
-		Context:  Context{CurrentPaneID: "%1"},
-		Template: "test.log",
-	})
-	_, done, cancel := form.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	if !done {
-		t.Fatal("enter should signal done")
-	}
-	if cancel {
-		t.Fatal("enter should not cancel")
-	}
-	if form.Value() != "test.log" {
-		t.Errorf("Value() = %q, want %q", form.Value(), "test.log")
-	}
-}
-
-func TestPaneCaptureFormCtrlUClears(t *testing.T) {
-	form := NewPaneCaptureForm(PaneCapturePrompt{
-		Context:  Context{CurrentPaneID: "%1"},
-		Template: "test.log",
-	})
-	form.Update(tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl})
-	if form.Value() != "" {
-		t.Errorf("Value() = %q after ctrl+u, want empty", form.Value())
-	}
-}
-
-func TestPaneCaptureFormSeqIncrementsOnInput(t *testing.T) {
-	form := NewPaneCaptureForm(PaneCapturePrompt{
-		Context:  Context{CurrentPaneID: "%1"},
-		Template: "test.log",
-	})
-	seq0 := form.Seq()
-	form.Update(tea.KeyPressMsg{Code: 'a', Text: "a"})
-	if form.Seq() <= seq0 {
-		t.Error("seq should increment on input change")
 	}
 }
 

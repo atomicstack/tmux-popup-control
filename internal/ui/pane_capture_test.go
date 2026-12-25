@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/atomicstack/tmux-popup-control/internal/menu"
+	"github.com/atomicstack/tmux-popup-control/internal/ui/form"
 )
 
 func TestPaneCapturePromptSwitchesToForm(t *testing.T) {
@@ -24,7 +25,7 @@ func TestPaneCapturePromptSwitchesToForm(t *testing.T) {
 
 func TestPaneCapturePreviewMsgUpdatesPreview(t *testing.T) {
 	m := NewModel(ModelConfig{Width: 80, Height: 24})
-	m.paneCaptureForm = menu.NewPaneCaptureForm(menu.PaneCapturePrompt{
+	m.paneCaptureForm = form.NewPaneCaptureForm(menu.PaneCapturePrompt{
 		Context:  menu.Context{CurrentPaneID: "%1"},
 		Template: "test.log",
 	})
@@ -39,7 +40,7 @@ func TestPaneCapturePreviewMsgUpdatesPreview(t *testing.T) {
 
 func TestPaneCapturePreviewMsgStaleDiscarded(t *testing.T) {
 	m := NewModel(ModelConfig{Width: 80, Height: 24})
-	m.paneCaptureForm = menu.NewPaneCaptureForm(menu.PaneCapturePrompt{
+	m.paneCaptureForm = form.NewPaneCaptureForm(menu.PaneCapturePrompt{
 		Context:  menu.Context{CurrentPaneID: "%1"},
 		Template: "test.log",
 	})
@@ -55,7 +56,7 @@ func TestPaneCapturePreviewMsgStaleDiscarded(t *testing.T) {
 
 func TestPaneCaptureFormEscReturnsToMenu(t *testing.T) {
 	m := NewModel(ModelConfig{Width: 80, Height: 24})
-	m.paneCaptureForm = menu.NewPaneCaptureForm(menu.PaneCapturePrompt{
+	m.paneCaptureForm = form.NewPaneCaptureForm(menu.PaneCapturePrompt{
 		Context:  menu.Context{CurrentPaneID: "%1"},
 		Template: "test.log",
 	})

@@ -19,6 +19,7 @@ import (
 	"github.com/atomicstack/tmux-popup-control/internal/state"
 	"github.com/atomicstack/tmux-popup-control/internal/theme"
 	"github.com/atomicstack/tmux-popup-control/internal/ui/command"
+	"github.com/atomicstack/tmux-popup-control/internal/ui/form"
 	uistate "github.com/atomicstack/tmux-popup-control/internal/ui/state"
 )
 
@@ -104,11 +105,11 @@ type Model struct {
 	backendLastErr             string
 	showFooter                 bool
 	verbose                    bool
-	sessionForm                *menu.SessionForm
-	windowForm                 *menu.WindowRenameForm
-	paneForm                   *menu.PaneRenameForm
-	saveForm                   *menu.SaveForm
-	paneCaptureForm            *menu.PaneCaptureForm
+	sessionForm                *form.SessionForm
+	windowForm                 *form.WindowRenameForm
+	paneForm                   *form.PaneRenameForm
+	saveForm                   *form.SaveForm
+	paneCaptureForm            *form.PaneCaptureForm
 	layoutMutations            *layoutMutations
 	pendingWindowSwap          *menu.Item
 	pendingPaneSwap            *menu.Item

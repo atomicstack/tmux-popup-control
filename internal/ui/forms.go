@@ -8,6 +8,7 @@ import (
 
 	"github.com/atomicstack/tmux-popup-control/internal/menu"
 	"github.com/atomicstack/tmux-popup-control/internal/resurrect"
+	"github.com/atomicstack/tmux-popup-control/internal/ui/form"
 )
 
 func (m *Model) handlePaneForm(msg tea.Msg) (bool, tea.Cmd) {
@@ -58,19 +59,19 @@ func (m *Model) handleSessionForm(msg tea.Msg) (bool, tea.Cmd) {
 }
 
 func (m *Model) startSessionForm(prompt menu.SessionPrompt) tea.Cmd {
-	m.sessionForm = menu.NewSessionForm(prompt)
+	m.sessionForm = form.NewSessionForm(prompt)
 	m.mode = ModeSessionForm
 	return m.sessionForm.FocusCmd()
 }
 
 func (m *Model) startWindowForm(prompt menu.WindowPrompt) tea.Cmd {
-	m.windowForm = menu.NewWindowRenameForm(prompt)
+	m.windowForm = form.NewWindowRenameForm(prompt)
 	m.mode = ModeWindowForm
 	return m.windowForm.FocusCmd()
 }
 
 func (m *Model) startPaneForm(prompt menu.PanePrompt) tea.Cmd {
-	m.paneForm = menu.NewPaneRenameForm(prompt)
+	m.paneForm = form.NewPaneRenameForm(prompt)
 	m.mode = ModePaneForm
 	return m.paneForm.FocusCmd()
 }
@@ -177,7 +178,7 @@ func (m *Model) handleSaveForm(msg tea.Msg) (bool, tea.Cmd) {
 
 func (m *Model) startSaveForm(prompt menu.SaveAsPrompt) tea.Cmd {
 	m.loading = false
-	m.saveForm = menu.NewSaveForm(prompt)
+	m.saveForm = form.NewSaveForm(prompt)
 	m.mode = ModeSessionSaveForm
 	return m.saveForm.FocusCmd()
 }
@@ -264,7 +265,7 @@ func (m *Model) handlePaneCaptureForm(msg tea.Msg) (bool, tea.Cmd) {
 }
 
 func (m *Model) startPaneCaptureForm(prompt menu.PaneCapturePrompt) tea.Cmd {
-	m.paneCaptureForm = menu.NewPaneCaptureForm(prompt)
+	m.paneCaptureForm = form.NewPaneCaptureForm(prompt)
 	m.mode = ModePaneCaptureForm
 	return m.paneCaptureForm.FocusCmd()
 }
