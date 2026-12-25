@@ -108,6 +108,23 @@ func (m *Model) handleRenameForm(msg tea.Msg, form renameForm, quitOnCancel bool
 	return true, nil
 }
 
+// viewActiveForm renders the form the current mode is showing and returns the
+// row its input landed on. Callers check activeForm first.
+func (m *Model) viewActiveForm(header string) (string, int) {
+	switch m.mode {
+	case ModePaneForm:
+		return m.viewPaneFormWithHeader(header)
+	case ModeWindowForm:
+		return m.viewWindowFormWithHeader(header)
+	case ModeSessionForm:
+		return m.viewSessionFormWithHeader(header)
+	case ModeSessionSaveForm:
+		return m.viewSaveForm()
+	default:
+		return m.viewPaneCaptureForm(header)
+	}
+}
+
 func (m *Model) viewPaneFormWithHeader(header string) (string, int) {
 	return m.viewFormWithHeader(m.paneForm.Title(), m.paneForm.InputView(), m.paneForm.Help(), header)
 }

@@ -107,44 +107,21 @@ func (m *Model) render() (view tea.View) {
 	// not in a header row.
 	header := ""
 	var content string
-	switch m.mode {
-	case ModePaneForm:
-		if m.paneForm != nil {
-			content, inputRow := m.viewPaneFormWithHeader(header)
-			m.hit.formInputRow = inputRow
-			v := m.wrapView(content)
-			attachFormCursor(&v, m.paneForm.Cursor(), inputRow)
-			return v
-		}
-	case ModePaneCaptureForm:
-		if m.paneCaptureForm != nil {
-			content, inputRow := m.viewPaneCaptureForm(header)
-			m.hit.formInputRow = inputRow
+	if active := m.activeForm(); active != nil {
+		content, inputRow := m.viewActiveForm(header)
+		m.hit.formInputRow = inputRow
+		if m.mode == ModePaneCaptureForm {
 			// The tick box sits two rows below the input (see viewPaneCaptureForm).
 			m.hit.formCheckbox = hitRect{x0: 0, y0: inputRow + 2, x1: lipgloss.Width(m.paneCaptureForm.CheckboxView()), y1: inputRow + 3}
-			v := m.wrapView(content)
-			attachFormCursor(&v, m.paneCaptureForm.Cursor(), inputRow)
-			return v
 		}
+		v := m.wrapView(content)
+		attachFormCursor(&v, active.Cursor(), inputRow)
+		return v
+	}
+	switch m.mode {
 	case ModeCommandOutput:
 		content = m.viewCommandOutput(header)
 		return m.wrapView(content)
-	case ModeWindowForm:
-		if m.windowForm != nil {
-			content, inputRow := m.viewWindowFormWithHeader(header)
-			m.hit.formInputRow = inputRow
-			v := m.wrapView(content)
-			attachFormCursor(&v, m.windowForm.Cursor(), inputRow)
-			return v
-		}
-	case ModeSessionForm:
-		if m.sessionForm != nil {
-			content, inputRow := m.viewSessionFormWithHeader(header)
-			m.hit.formInputRow = inputRow
-			v := m.wrapView(content)
-			attachFormCursor(&v, m.sessionForm.Cursor(), inputRow)
-			return v
-		}
 	case ModePluginInstall:
 		content = m.pluginInstallView()
 		return m.wrapView(content)
@@ -152,13 +129,6 @@ func (m *Model) render() (view tea.View) {
 		content = m.resurrectView()
 		return m.wrapView(content)
 	case ModeSessionSaveForm:
-		if m.saveForm != nil {
-			content, inputRow := m.viewSaveForm()
-			m.hit.formInputRow = inputRow
-			v := m.wrapView(content)
-			attachFormCursor(&v, m.saveForm.Cursor(), inputRow)
-			return v
-		}
 		return m.wrapView("")
 	}
 	if m.hasSidePreview() {
