@@ -42,8 +42,8 @@ type Context struct {
 	PaneIncludeCurrent   bool
 	// ExtractCategory and ExtractGrabArea are the extract loader's inputs.
 	// They ride on Context because a Loader takes nothing else.
-	ExtractCategory      extract.Category
-	ExtractGrabArea      extract.GrabArea
+	ExtractCategory extract.Category
+	ExtractGrabArea extract.GrabArea
 }
 
 // WindowEntry represents a tmux window reference for menu loaders.

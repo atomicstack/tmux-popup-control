@@ -252,105 +252,122 @@ func (m *Model) handleKeyMsg(msg tea.Msg) tea.Cmd {
 	if m.handleFindKey(keyMsg.String()) {
 		return nil
 	}
-	if m.completionVisible() {
-		switch keyMsg.String() {
-		case "up":
-			m.completion.moveUp()
-			return nil
-		case "down":
-			m.completion.moveDown()
-			return nil
-		case "pgup":
-			m.completion.movePageUp()
-			return nil
-		case "pgdown":
-			m.completion.movePageDown()
-			return nil
-		case "tab":
-			return m.acceptCompletion()
-		case "esc":
-			m.dismissCompletionUntilInputChanges()
-			return nil
-		}
+	key := keyMsg.String()
+	if cmd, handled := m.handleCompletionKey(key); handled {
+		return cmd
 	}
-	if keyMsg.String() == "tab" {
-		if current := m.currentLevel(); current != nil {
-			if current.MultiSelect {
-				m.toggleCursorSelection(current)
-				return nil
-			}
-			if current.Node != nil && current.Node.FilterCommand {
-				if m.replaceCommandTokenUnderCursor() {
-					return nil
-				}
-			}
-			if ghost := m.autoCompleteGhost(); ghost != "" {
-				before := current.FilterCursorPos()
-				current.SetFilter(current.Filter+ghost, len([]rune(current.Filter+ghost)))
-				m.kickPreviewBlinkOnFilterChange(current, before)
-				m.syncFilterViewport(current)
-				return nil
-			}
-		}
+	switch key {
+	case "tab":
+		m.handleTabKey()
 		return nil
-	}
-	// Handle quit and escape before filter input so they always work.
-	switch keyMsg.String() {
+	// Quit and escape come before filter input so they always work.
 	case "ctrl+c":
 		return tea.Quit
 	case "esc":
 		return m.handleEscapeKey()
 	}
-	if keyMsg.String() == treeStyleCycleKey {
-		if current := m.currentLevel(); current != nil && isTreeLevel(current.ID) {
-			m.cycleTreeStyle()
-			return nil
-		}
+	if cmd, handled := m.handleTreeKey(key, false); handled {
+		return cmd
 	}
 	if handled, cmd := m.handleTextInput(keyMsg); handled {
 		return cmd
 	}
-	// Tree-level left/right for expand/collapse.
-	if current := m.currentLevel(); current != nil && isTreeLevel(current.ID) {
-		if ts, ok := current.Data.(*menu.TreeState); ok && ts != nil {
-			switch keyMsg.String() {
-			case "left":
-				return m.treeCollapse(current, ts)
-			case "right":
-				return m.treeExpand(current, ts)
-			}
-		}
+	if cmd, handled := m.handleTreeKey(key, true); handled {
+		return cmd
 	}
-	var previewCmd tea.Cmd
-	switch keyMsg.String() {
-	case "enter":
+	if key == "enter" {
 		return m.handleEnterKey()
-	case "up":
-		if m.moveCursorUp() {
-			previewCmd = m.ensurePreviewForCurrentLevel()
-		}
-	case "down":
-		if m.moveCursorDown() {
-			previewCmd = m.ensurePreviewForCurrentLevel()
-		}
-	case "pgup":
-		if m.moveCursorPageUp() {
-			previewCmd = m.ensurePreviewForCurrentLevel()
-		}
-	case "pgdown":
-		if m.moveCursorPageDown() {
-			previewCmd = m.ensurePreviewForCurrentLevel()
-		}
-	case "home":
-		if m.moveCursorHome() {
-			previewCmd = m.ensurePreviewForCurrentLevel()
-		}
-	case "end":
-		if m.moveCursorEnd() {
-			previewCmd = m.ensurePreviewForCurrentLevel()
-		}
 	}
-	return previewCmd
+	if move, ok := cursorKeys[key]; ok && move(m) {
+		return m.ensurePreviewForCurrentLevel()
+	}
+	return nil
+}
+
+// cursorKeys maps a key to the cursor movement it makes; each reports whether
+// the cursor moved.
+var cursorKeys = map[string]func(*Model) bool{
+	"up":     (*Model).moveCursorUp,
+	"down":   (*Model).moveCursorDown,
+	"pgup":   (*Model).moveCursorPageUp,
+	"pgdown": (*Model).moveCursorPageDown,
+	"home":   (*Model).moveCursorHome,
+	"end":    (*Model).moveCursorEnd,
+}
+
+// handleCompletionKey gives the completion dropdown, while it is showing, the
+// keys that move through it, accept it or dismiss it.
+func (m *Model) handleCompletionKey(key string) (tea.Cmd, bool) {
+	if !m.completionVisible() {
+		return nil, false
+	}
+	switch key {
+	case "up":
+		m.completion.moveUp()
+	case "down":
+		m.completion.moveDown()
+	case "pgup":
+		m.completion.movePageUp()
+	case "pgdown":
+		m.completion.movePageDown()
+	case "tab":
+		return m.acceptCompletion(), true
+	case "esc":
+		m.dismissCompletionUntilInputChanges()
+	default:
+		return nil, false
+	}
+	return nil, true
+}
+
+// handleTabKey marks the item under the cursor on a multi-select level;
+// elsewhere it completes what is being typed.
+func (m *Model) handleTabKey() {
+	current := m.currentLevel()
+	if current == nil {
+		return
+	}
+	if current.MultiSelect {
+		m.toggleCursorSelection(current)
+		return
+	}
+	if current.Node != nil && current.Node.FilterCommand && m.replaceCommandTokenUnderCursor() {
+		return
+	}
+	if ghost := m.autoCompleteGhost(); ghost != "" {
+		before := current.FilterCursorPos()
+		current.SetFilter(current.Filter+ghost, len([]rune(current.Filter+ghost)))
+		m.kickPreviewBlinkOnFilterChange(current, before)
+		m.syncFilterViewport(current)
+	}
+}
+
+// handleTreeKey handles the keys only a tree level has. The style-cycle key is
+// taken before text input sees it; left and right expand and collapse only
+// once text input has declined them (afterInput).
+func (m *Model) handleTreeKey(key string, afterInput bool) (tea.Cmd, bool) {
+	current := m.currentLevel()
+	if current == nil || !isTreeLevel(current.ID) {
+		return nil, false
+	}
+	if !afterInput {
+		if key == treeStyleCycleKey {
+			m.cycleTreeStyle()
+			return nil, true
+		}
+		return nil, false
+	}
+	ts, ok := current.Data.(*menu.TreeState)
+	if !ok || ts == nil {
+		return nil, false
+	}
+	switch key {
+	case "left":
+		return m.treeCollapse(current, ts), true
+	case "right":
+		return m.treeExpand(current, ts), true
+	}
+	return nil, false
 }
 
 func (m *Model) replaceCommandTokenUnderCursor() bool {
