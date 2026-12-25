@@ -176,8 +176,7 @@ func (m *Model) clickListRow(current *level, idx, x int) tea.Cmd {
 	if idx < 0 || idx >= len(current.Items) || current.Items[idx].Header {
 		return nil
 	}
-	if current.ID == windowMoveLevelID {
-		// The cursor is the window being moved, not a selection.
+	if behaviourOf(current).fixedCursor {
 		return nil
 	}
 	item := current.Items[idx]
@@ -199,7 +198,7 @@ func (m *Model) clickListRow(current *level, idx, x int) tea.Cmd {
 		}
 		return cmd
 	}
-	if current.MultiSelect && current.ID != extractLevelID && x >= 1 && x <= 3 {
+	if current.MultiSelect && behaviourOf(current).selectLine == nil && x >= 1 && x <= 3 {
 		m.lastClick = clickRecord{}
 		m.toggleCursorSelection(current)
 		return cmd
@@ -309,7 +308,7 @@ func (m *Model) handleMouseWheel(ev tea.MouseWheelMsg) tea.Cmd {
 		return nil
 	}
 	current := m.currentLevel()
-	if current == nil || current.ID == windowMoveLevelID || !m.hit.list.contains(ev.X, ev.Y) {
+	if current == nil || behaviourOf(current).fixedCursor || !m.hit.list.contains(ev.X, ev.Y) {
 		return nil
 	}
 	// A page of one row is a single step that stops at either end instead of

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -47,7 +48,7 @@ func (m *Model) handleBackendDoneMsg(msg tea.Msg) tea.Cmd {
 }
 
 // refreshLiveLevels rebuilds every level in the stack that the menu package
-// declares as live for src, in table order. session:switch additionally clears
+// declares as live for src, in table order. A level may additionally clear
 // the info line once it has entries (before the viewport sync, since the info
 // line affects the visible height).
 func (m *Model) refreshLiveLevels(ctx menu.Context, src menu.LiveSource) {
@@ -57,7 +58,7 @@ func (m *Model) refreshLiveLevels(ctx menu.Context, src menu.LiveSource) {
 			continue
 		}
 		lvl.UpdateItems(live.Items(ctx))
-		if live.ID == "session:switch" && len(lvl.Items) > 0 {
+		if levelBehaviours[live.ID].clearInfoOnItems && len(lvl.Items) > 0 {
 			m.clearInfo()
 		}
 		m.syncViewport(lvl)
@@ -150,9 +151,6 @@ func (m *Model) applyBackendEvent(evt backend.Event) tea.Cmd {
 		if focusCmd := m.applyDeferredSessionRename(ctx); focusCmd != nil {
 			previewCmd = tea.Batch(previewCmd, focusCmd)
 		}
-		if currentLvl != nil && currentLvl.ID == "session:switch" {
-			previewCmd = m.refreshPreviewForLevel(currentLvl)
-		}
 	}
 
 	if evt.Kind == backend.KindWindows {
@@ -161,9 +159,6 @@ func (m *Model) applyBackendEvent(evt backend.Event) tea.Cmd {
 		m.rebuildPullTree()
 		if focusCmd := m.applyDeferredWindowRename(ctx); focusCmd != nil {
 			previewCmd = tea.Batch(previewCmd, focusCmd)
-		}
-		if currentLvl != nil && currentLvl.ID == "window:switch" {
-			previewCmd = m.refreshPreviewForLevel(currentLvl)
 		}
 	}
 
@@ -174,13 +169,12 @@ func (m *Model) applyBackendEvent(evt backend.Event) tea.Cmd {
 		if m.paneForm != nil {
 			m.paneForm.SyncContext(ctx)
 		}
-		// Pane content changes affect all pane-capture-based previews.
-		if currentLvl != nil && previewCmd == nil {
-			switch currentLvl.ID {
-			case "pane:switch", "pane:join", "session:switch", "window:switch", "session:tree":
-				previewCmd = m.refreshPreviewForLevel(currentLvl)
-			}
-		}
+	}
+
+	// A level whose preview shows what this update changed re-captures it
+	// (pane output changes every pane-capture-based preview).
+	if slices.Contains(behaviourOf(currentLvl).previewOn, evt.Kind) {
+		previewCmd = tea.Batch(previewCmd, m.refreshPreviewForLevel(currentLvl))
 	}
 
 	// Every applied snapshot refreshes the trees built from all three.

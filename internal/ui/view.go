@@ -485,7 +485,7 @@ func (m *Model) extractHeaderVisible() bool {
 // that sits directly above the input (extract's mode/area selectors, the find
 // levels' "all history" tick box) rather than a dimmed line above the list.
 func subtitleInBottomBar(l *level) bool {
-	return l != nil && (l.ID == extractLevelID || isFindLevelID(l.ID))
+	return behaviourOf(l).subtitleInBottomBar
 }
 
 // renderBottomBarLines builds the pinned bottom region. Order, top to bottom:
@@ -575,8 +575,8 @@ func (m *Model) buildItemLine(item menu.Item, idx int, current *level, width int
 		Width:          width,
 	}
 	if current.MultiSelect {
-		if current.ID == extractLevelID {
-			return m.buildExtractSelectLine(item, opts)
+		if selectLine := behaviourOf(current).selectLine; selectLine != nil {
+			return selectLine(m, item, opts)
 		}
 		return m.buildMultiSelectLine(item, opts)
 	}

@@ -5,6 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/atomicstack/tmux-popup-control/internal/backend"
 	"github.com/atomicstack/tmux-popup-control/internal/menu"
 )
 
@@ -30,6 +31,23 @@ type levelBehaviour struct {
 	enterItem func(m *Model, lvl *level, item menu.Item) (tea.Cmd, bool)
 	// wrapAction wraps the command that runs the level's action.
 	wrapAction func(m *Model, cmd tea.Cmd) tea.Cmd
+	// previewOn lists the backend updates that re-capture the level's
+	// preview while it is the current level.
+	previewOn []backend.Kind
+	// fixedCursor marks a level whose cursor is not a selection, so clicks
+	// and the wheel leave it alone.
+	fixedCursor bool
+	// promptHint replaces the filter prompt on a level that has no filter.
+	promptHint string
+	// subtitleInBottomBar puts the level's pre-styled Subtitle directly
+	// above the input, as a control row, not dimmed above the list.
+	subtitleInBottomBar bool
+	// selectLine renders a multi-select row in the level's own way, without
+	// the tick box column (so a click there is an ordinary click).
+	selectLine func(m *Model, item menu.Item, opts itemLineOptions) styledLine
+	// clearInfoOnItems drops the info line once a live update gives the
+	// level something to list.
+	clearInfoOnItems bool
 }
 
 // levelBehaviours is keyed by level id. It is filled in by init because the
@@ -38,16 +56,17 @@ var levelBehaviours map[string]levelBehaviour
 
 func init() {
 	levelBehaviours = map[string]levelBehaviour{
-		"session:switch":  {preview: previewKindSession},
-		"window:switch":   {preview: previewKindWindow},
-		"pane:switch":     {preview: previewKindPane},
-		"pane:join":       {preview: previewKindPane},
+		"session:switch":  {preview: previewKindSession, previewOn: []backend.Kind{backend.KindSessions, backend.KindPanes}, clearInfoOnItems: true},
+		"window:switch":   {preview: previewKindWindow, previewOn: []backend.Kind{backend.KindWindows, backend.KindPanes}},
+		"pane:switch":     {preview: previewKindPane, previewOn: []backend.Kind{backend.KindPanes}},
+		"pane:join":       {preview: previewKindPane, previewOn: []backend.Kind{backend.KindPanes}},
 		"plugins":         {preview: previewKindPlugin},
-		menu.PaneFindID:   {preview: previewKindFind},
-		menu.WindowFindID: {preview: previewKindFind},
+		menu.PaneFindID:   {preview: previewKindFind, subtitleInBottomBar: true},
+		menu.WindowFindID: {preview: previewKindFind, subtitleInBottomBar: true},
 
 		"session:tree": {
-			preview: previewKindTree,
+			preview:   previewKindTree,
+			previewOn: []backend.Kind{backend.KindPanes},
 			build: func(m *Model, lvl *level) {
 				lvl.Data = menu.NewTreeState(strings.TrimSpace(m.menuArgs) == "expanded")
 				m.treeSessions = m.sessions.Entries()
@@ -88,10 +107,18 @@ func init() {
 			wrapAction: func(m *Model, cmd tea.Cmd) tea.Cmd { return m.serializeLayoutCommand(cmd) },
 		},
 		windowMoveLevelID: {
-			build: func(m *Model, lvl *level) { m.initWindowMove(lvl) },
-			key:   func(m *Model, msg tea.KeyPressMsg) (tea.Cmd, bool) { return m.handleWindowMoveKey(msg) },
+			// The cursor is the window being moved, and there is no filter:
+			// the prompt row carries the key hint.
+			fixedCursor: true,
+			promptHint:  windowMoveHint,
+			build:       func(m *Model, lvl *level) { m.initWindowMove(lvl) },
+			key:         func(m *Model, msg tea.KeyPressMsg) (tea.Cmd, bool) { return m.handleWindowMoveKey(msg) },
 		},
 		extractLevelID: {
+			subtitleInBottomBar: true,
+			selectLine: func(m *Model, item menu.Item, opts itemLineOptions) styledLine {
+				return m.buildExtractSelectLine(item, opts)
+			},
 			// prepareLevelEntry already reset the category and grab area;
 			// only the bottom bar needs rendering.
 			build: func(m *Model, lvl *level) {
