@@ -35,7 +35,7 @@ func extractedPaths(t *testing.T, ctx Context, want []string) []string {
 }
 
 // TestExtractAreasIntegration pins what each visible-screen grab area covers
-// against a real tmux: pane is the originating pane alone, viewport is every
+// against a real tmux: pane is the originating pane alone, window is every
 // pane the window shows, and neither reads the popup's own floating pane.
 func TestExtractAreasIntegration(t *testing.T) {
 	testutil.RequireTmux(t)
@@ -54,7 +54,7 @@ func TestExtractAreasIntegration(t *testing.T) {
 	ctx.ExtractGrabArea = extract.Pane
 	extractedPaths(t, ctx, []string{"/origin/file.txt"})
 
-	ctx.ExtractGrabArea = extract.Viewport
+	ctx.ExtractGrabArea = extract.Window
 	extractedPaths(t, ctx, []string{"/origin/file.txt", "/other/file.txt"})
 
 	ctx.ExtractGrabArea = extract.WindowHistory
@@ -62,6 +62,6 @@ func TestExtractAreasIntegration(t *testing.T) {
 
 	// a zoomed window shows the originating pane and nothing else.
 	tmuxOut(t, socket, "resize-pane", "-Z", "-t", origin)
-	ctx.ExtractGrabArea = extract.Viewport
+	ctx.ExtractGrabArea = extract.Window
 	extractedPaths(t, ctx, []string{"/origin/file.txt"})
 }

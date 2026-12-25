@@ -1152,9 +1152,9 @@ func TestExtractAreaCtrlGAdvancesWithWrap(t *testing.T) {
 	if got := h.Model().extractGrabArea; got != extract.PaneHistory {
 		t.Fatalf("after first ctrl-g area = %v, want pane-history", got)
 	}
-	h.Send(ctrlG()) // advance to viewport
-	if got := h.Model().extractGrabArea; got != extract.Viewport {
-		t.Fatalf("after second ctrl-g area = %v, want viewport", got)
+	h.Send(ctrlG()) // advance to window
+	if got := h.Model().extractGrabArea; got != extract.Window {
+		t.Fatalf("after second ctrl-g area = %v, want window", got)
 	}
 	h.Send(ctrlG()) // advance to window-history
 	if got := h.Model().extractGrabArea; got != extract.WindowHistory {

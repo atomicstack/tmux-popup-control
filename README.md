@@ -203,7 +203,7 @@ list plus the env vars and tmux options that override each default.
   (path ∪ url ∪ quote ∪ s-quote). Patterns ported from extrakto's filter
   definitions
 - Grab areas (capture scope): **pane** (current pane, visible screen —
-  default), **pane-history** (current pane, full scrollback), **viewport**
+  default), **pane-history** (current pane, full scrollback), **window**
   (the visible screen of every pane the current window shows; just the
   current pane while the window is zoomed), **window-history** (every pane,
   full scrollback), and **last-output** (the output of the

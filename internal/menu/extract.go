@@ -29,7 +29,7 @@ var extractVisiblePanesFn = tmux.VisiblePaneIDs
 
 // captureForArea captures pane/window text for ctx.ExtractGrabArea:
 //   - Pane: the originating pane's visible screen.
-//   - Viewport: the visible screen of every pane the originating window
+//   - Window: the visible screen of every pane the originating window
 //     shows, joined in pane-index order.
 //   - PaneHistory: the originating pane's full scrollback.
 //   - WindowHistory: the full scrollback of every pane in the originating
@@ -51,7 +51,7 @@ func captureForArea(ctx Context) (string, error) {
 		return output, nil
 	case extract.PaneHistory:
 		return extractScrollbackFn(ctx.SocketPath, target)
-	case extract.Viewport:
+	case extract.Window:
 		return captureEach(ctx, target, extractVisiblePanesFn, extractCaptureFn)
 	case extract.WindowHistory:
 		return captureEach(ctx, target, extractWindowPanesFn, extractScrollbackFn)

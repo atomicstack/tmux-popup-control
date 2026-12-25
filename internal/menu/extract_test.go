@@ -102,7 +102,7 @@ func TestCaptureForArea(t *testing.T) {
 		}
 	})
 
-	t.Run("viewport", func(t *testing.T) {
+	t.Run("window", func(t *testing.T) {
 		origCapture := extractCaptureFn
 		origScrollback := extractScrollbackFn
 		origVisiblePanes := extractVisiblePanesFn
@@ -127,11 +127,11 @@ func TestCaptureForArea(t *testing.T) {
 			return "", nil
 		}
 		extractScrollbackFn = func(socket, target string) (string, error) {
-			t.Fatalf("extractScrollbackFn should not be called for viewport")
+			t.Fatalf("extractScrollbackFn should not be called for window")
 			return "", nil
 		}
 
-		got, err := captureForArea(Context{ExtractGrabArea: extract.Viewport})
+		got, err := captureForArea(Context{ExtractGrabArea: extract.Window})
 		if err != nil {
 			t.Fatalf("captureForArea: %v", err)
 		}
