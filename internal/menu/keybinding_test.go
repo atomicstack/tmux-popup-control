@@ -2,9 +2,7 @@ package menu
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
-	"strings"
+	"slices"
 	"testing"
 )
 
@@ -73,19 +71,16 @@ func TestRootItemsIncludesCustomizeMode(t *testing.T) {
 }
 
 func TestCustomizeModeActionRunsTmuxCustomizeMode(t *testing.T) {
-	tmpDir := t.TempDir()
-	argsFile := filepath.Join(tmpDir, "args.txt")
-	tmuxPath := filepath.Join(tmpDir, "tmux")
-	script := "#!/bin/sh\nprintf '%s\n' \"$@\" >\"$CODEX_ARGS_FILE\"\n"
-	if err := os.WriteFile(tmuxPath, []byte(script), 0o755); err != nil {
-		t.Fatalf("write fake tmux: %v", err)
+	// The command goes over the control-mode connection, never a subprocess.
+	var got []string
+	orig := controlCommandFn
+	controlCommandFn = func(socket string, args ...string) (string, error) {
+		got = append([]string{socket}, args...)
+		return "", nil
 	}
+	t.Cleanup(func() { controlCommandFn = orig })
 
-	t.Setenv("PATH", tmpDir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("CODEX_ARGS_FILE", argsFile)
-
-	cmd := CustomizeModeAction(Context{SocketPath: "/tmp/test.sock"}, Item{ID: "customize-mode", Label: "customize-mode"})
-	msg := cmd()
+	msg := CustomizeModeAction(Context{SocketPath: "/tmp/test.sock", CurrentPaneID: "%7"}, Item{ID: "customize-mode", Label: "customize-mode"})()
 	result, ok := msg.(ActionResult)
 	if !ok {
 		t.Fatalf("expected ActionResult, got %T", msg)
@@ -96,14 +91,7 @@ func TestCustomizeModeActionRunsTmuxCustomizeMode(t *testing.T) {
 	if got := result.Info; got != "Executed customize-mode" {
 		t.Fatalf("unexpected info message %q", got)
 	}
-
-	data, err := os.ReadFile(argsFile)
-	if err != nil {
-		t.Fatalf("read recorded args: %v", err)
-	}
-	got := strings.TrimSpace(string(data))
-	want := "-S\n/tmp/test.sock\ncustomize-mode"
-	if got != want {
-		t.Fatalf("tmux args = %q, want %q", got, want)
+	if want := []string{"/tmp/test.sock", "customize-mode", "-t", "%7"}; !slices.Equal(got, want) {
+		t.Fatalf("control-mode command = %q, want %q", got, want)
 	}
 }
