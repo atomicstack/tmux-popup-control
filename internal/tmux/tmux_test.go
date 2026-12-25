@@ -1249,6 +1249,7 @@ func TestKillSessionsUsesHandle(t *testing.T) {
 			"dev": {Name: "dev", Id: "3"},
 		},
 	}
+	fake.commandFn = goneAfterKill
 	fake.useSessionHandles(t, map[string]*stubSessionHandle{"dev": handle})
 	withStubTmux(t, func(string) (tmuxClient, error) { return fake, nil })
 	if err := KillSessions("", []string{" dev "}); err != nil {

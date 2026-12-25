@@ -2,10 +2,8 @@ package tmux
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"os/user"
 	"path/filepath"
 	"strings"
@@ -113,27 +111,35 @@ func KillSessions(socketPath string, targets []string) error {
 		if err := session.Kill(); err != nil {
 			return err
 		}
-		if waitForSessionRemoval(socketPath, id) {
+		if waitForSessionRemoval(client, id) {
 			continue
 		}
-		if err := killSessionCLI(socketPath, trimmed, id); err != nil {
-			return err
+		// The kill was acknowledged but the session is still listed: send
+		// it again by id. A session that vanished meanwhile is not an error.
+		if _, err := client.Command("kill-session", "-t", id); err != nil && sessionExists(client, id) {
+			return fmt.Errorf("failed to kill session %s [%s]: %w", trimmed, id, err)
 		}
-		if !waitForSessionRemoval(socketPath, id) {
+		if !waitForSessionRemoval(client, id) {
 			return fmt.Errorf("session %s [%s] still exists after kill", trimmed, id)
 		}
 	}
 	return nil
 }
 
-func waitForSessionRemoval(socketPath, id string) bool {
-	removed := pollUntil(2*time.Second, 20*time.Millisecond, func() bool {
-		return !hasSessionCLI(socketPath, id)
-	})
-	if removed {
-		return true
-	}
-	return !hasSessionCLI(socketPath, id)
+// sessionRemovalTimeout is how long a kill is given to take effect.
+var sessionRemovalTimeout = 2 * time.Second
+
+func waitForSessionRemoval(client tmuxClient, id string) bool {
+	return pollUntil(sessionRemovalTimeout, 20*time.Millisecond, func() bool {
+		return !sessionExists(client, id)
+	}) || !sessionExists(client, id)
+}
+
+// sessionExists asks tmux, over the control-mode connection, whether the
+// session with this id is still there.
+func sessionExists(client tmuxClient, id string) bool {
+	_, err := client.Command("has-session", "-t", id)
+	return err == nil
 }
 
 // pollUntil repeatedly invokes done until it returns true or the timeout
@@ -223,21 +229,4 @@ func sessionHasClient(client tmuxClient, session string) (bool, error) {
 		}
 	}
 	return false, nil
-}
-
-func killSessionCLI(socketPath, name, id string) error {
-	args := append(baseArgs(socketPath), "kill-session", "-t", id)
-	err := runExecCommand("tmux", args...).Run()
-	if err == nil {
-		return nil
-	}
-	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok && exitErr.ExitCode() == 1 {
-		return nil
-	}
-	return fmt.Errorf("failed to kill session %s [%s]: %w", name, id, err)
-}
-
-func hasSessionCLI(socketPath, id string) bool {
-	args := append(baseArgs(socketPath), "has-session", "-t", id)
-	return runExecCommand("tmux", args...).Run() == nil
 }
