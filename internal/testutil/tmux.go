@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 var ErrPaneUnavailable = errors.New("tmux pane unavailable")
@@ -272,7 +274,11 @@ func WaitForContent(t *testing.T, ctx context.Context, socketPath, pane, substr 
 				}
 				t.Fatalf("capture-pane error waiting for %q: %v", substr, err)
 			}
-			if strings.Contains(out, substr) {
+			// The capture carries colour escapes. The renderer repaints only
+			// the cells that changed, so text that arrived in two frames can
+			// be split by an escape although it reads as one run on screen:
+			// match the text without escapes as well.
+			if strings.Contains(out, substr) || strings.Contains(ansi.Strip(out), substr) {
 				return out
 			}
 		}
