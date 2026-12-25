@@ -543,24 +543,7 @@ const previewKindPlugin previewKind = 12
 const previewKindFind previewKind = 13
 
 func previewKindForLevel(id string) previewKind {
-	switch id {
-	case "session:switch":
-		return previewKindSession
-	case "window:switch":
-		return previewKindWindow
-	case "pane:switch", "pane:join":
-		return previewKindPane
-	case "session:tree", "window:pull-from-session":
-		return previewKindTree
-	case "window:layout":
-		return previewKindLayout
-	case "plugins":
-		return previewKindPlugin
-	case menu.PaneFindID, menu.WindowFindID:
-		return previewKindFind
-	default:
-		return previewKindNone
-	}
+	return levelBehaviours[id].preview
 }
 
 func (m *Model) handleLayoutAppliedMsg(msg tea.Msg) tea.Cmd {

@@ -111,10 +111,6 @@ func (m *Model) commitWindowMove(state *menu.WindowMoveState) tea.Cmd {
 		return m.handleEscapeKey()
 	}
 	plan := state.Plan()
-	m.loading = true
-	m.pendingID = windowMoveLevelID
-	m.pendingLabel = fmt.Sprintf("%s → %s:%d", state.Source().Name, plan.TargetSession, plan.Index)
-	m.errMsg = ""
-	m.forceClearInfo()
+	m.beginPending(windowMoveLevelID, fmt.Sprintf("%s → %s:%d", state.Source().Name, plan.TargetSession, plan.Index))
 	return menu.WindowMoveCommand(m.socketPath, plan)
 }

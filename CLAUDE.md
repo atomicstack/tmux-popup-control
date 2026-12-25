@@ -120,7 +120,7 @@ Menu items are identified by colon-separated IDs (e.g. `session:switch`, `pane:k
 
 Root menu (`RootItems()`, in display order): extract, customize-mode, keybinding, command, pane, window, plugins, resurrect, session. `process` and `clipboard` loaders stay wired but are hidden from the root until their submenus are implemented.
 
-**Flat menu style** (`--menu-style flat` / `@tmux-popup-control-menu-style`; `internal/menu/flat.go`): `BuildFlatMenu` replaces each category in the root with its actions (`window-layout`, id `window:layout`), two levels deep only — never generated entries. The flat root's node maps entry ids to the registry's own nodes, so enter runs the ordinary navigation path; a leaf action gets the item its category menu would have passed (`FlatMenu.Original`). Every level, however entered (enter, flat entry, `--root-menu`), is built by `prepareLevelEntry` + `buildLevel` in `navigation.go` — put per-level setup there, nowhere else.
+**Flat menu style** (`--menu-style flat` / `@tmux-popup-control-menu-style`; `internal/menu/flat.go`): `BuildFlatMenu` replaces each category in the root with its actions (`window-layout`, id `window:layout`), two levels deep only — never generated entries. The flat root's node maps entry ids to the registry's own nodes, so enter runs the ordinary navigation path; a leaf action gets the item its category menu would have passed (`FlatMenu.Original`). Every level, however entered (enter, flat entry, `--root-menu`), is built by `prepareLevelEntry` + `buildLevel` in `navigation.go` — per-level differences go in the level's `levelBehaviours` entry (`level_behaviour.go`), not in new `current.ID == …` comparisons.
 
 The UI maintains a `stack []*level` where each level holds the current items, cursor, filter state, and viewport offset. Navigation pushes/pops levels. Multi-select (tab to mark) is the `MultiSelect` flag on a node's row (`window:kill`, `pane:join`, `pane:kill`, `plugins:update`, `plugins:uninstall`, `extract`).
 
@@ -142,6 +142,7 @@ The UI maintains a `stack []*level` where each level holds the current items, cu
 |---|---|
 | `model.go` | `Model` struct, `Init`/`Update`, handler dispatch via a type switch (`handlerFor`), `Mode` enum |
 | `navigation.go` | cursor movement, enter/escape handling, level stack management |
+| `level_behaviour.go` | `levelBehaviours`: what each level does differently from a plain list (setup, escape cleanup, own keys, enter overrides, preview kind), keyed by level id; `beginPending` |
 | `input.go` | text filter input, backspace, filter cursor |
 | `view.go` | `View()` rendering, side-by-side preview layout, viewport logic |
 | `mouse.go` | mouse input: the `hitMap` rebuilt by every `View()`, click / double-click / wheel / hover handling |
@@ -257,7 +258,7 @@ The library is vendored under `vendor/` (git-ignored — never stage it). Change
 
 ## Pending work
 
-`context/todo.md` is the live list; don't duplicate it here. Current headline themes: the design review of 2026-12-25 (string-keyed per-level behaviour in `internal/ui`, test seams as package globals) and the remaining exec fallbacks in `internal/tmux`.
+`context/todo.md` is the live list; don't duplicate it here. Current headline themes: the design review of 2026-12-25 (the remaining string-keyed level checks in `internal/ui` view/backend code, the size of `Model`, test seams as package globals) and the remaining exec fallbacks in `internal/tmux`.
 
 ## Testing patterns
 

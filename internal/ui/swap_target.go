@@ -121,10 +121,6 @@ func (m *Model) finishSwap(kind swapKind, ctx menu.Context, second menu.Item) (t
 	first := **pending
 	*pending = nil
 	m.stack = m.stack[:len(m.stack)-1]
-	m.loading = true
-	m.pendingID = kind.actionID
-	m.pendingLabel = fmt.Sprintf("%s ↔ %s", first.Label, second.Label)
-	m.errMsg = ""
-	m.forceClearInfo()
+	m.beginPending(kind.actionID, fmt.Sprintf("%s ↔ %s", first.Label, second.Label))
 	return kind.command(ctx, first, second), true
 }

@@ -20,22 +20,9 @@ func (m *Model) handleEscapeKey() tea.Cmd {
 	if current == nil {
 		return tea.Quit
 	}
-	if current.ID == "window:swap-target" {
-		m.pendingWindowSwap = nil
-	}
-	if current.ID == "pane:swap-target" {
-		m.pendingPaneSwap = nil
-	}
-	if current.ID == "resurrect:restore-from" {
-		m.stopRestoreRefresh()
-	}
-
-	// Revert layout preview on escape.
 	var revertCmd tea.Cmd
-	if current.ID == "window:layout" {
-		if revert, ok := layoutRevertFromData(current.Data); ok {
-			revertCmd = m.layoutMutationCmd(m.socketPath, revert.Layout, revert.Zoomed, current.ID, 0)
-		}
+	if leave := behaviourOf(current).leave; leave != nil {
+		revertCmd = leave(m, current)
 	}
 
 	m.clearPreview(current.ID)
@@ -87,21 +74,15 @@ func (m *Model) handleEnterKey() tea.Cmd {
 		beforeCursor := current.FilterCursorPos()
 		current.SetFilter("", 0)
 		m.kickPreviewBlinkOnFilterChange(current, beforeCursor)
-		m.loading = true
-		m.pendingID = "command"
-		m.pendingLabel = filterText
-		m.errMsg = ""
-		m.forceClearInfo()
+		m.beginPending("command", filterText)
 		return menu.RunCommand(m.socketPath, filterText)
 	}
 	if current == nil || len(current.Items) == 0 {
 		return nil
 	}
-	if current.ID == extractLevelID {
-		// Extract reads its own selection (marked items or cursor), unlike
-		// the generic multi-select join below, so intercept before the
-		// child/action dispatch.
-		return m.extractInsert()
+	behaviour := behaviourOf(current)
+	if behaviour.enter != nil {
+		return behaviour.enter(m, current)
 	}
 	ctx := m.menuContext()
 	item := current.Items[current.Cursor]
@@ -109,18 +90,10 @@ func (m *Model) handleEnterKey() tea.Cmd {
 		return nil
 	}
 	events.UI.MenuEnter(current.ID, item.ID, item.Label, current.Filter)
-	// In pull-from-session tree, Enter on session nodes toggles
-	// expand/collapse instead of dispatching the action.
-	if current.ID == "window:pull-from-session" && strings.HasPrefix(item.ID, menu.TreePrefixSession) {
-		if ts, ok := current.Data.(*menu.TreeState); ok && ts != nil {
-			ts.Toggle(item.ID)
-			m.rebuildTreeItems(current, ts)
+	if behaviour.enterItem != nil {
+		if cmd, handled := behaviour.enterItem(m, current, item); handled {
+			return cmd
 		}
-		return nil
-	}
-	if current.ID == deleteSavedLevelID {
-		m.startDeleteConfirm(item)
-		return nil
 	}
 	if findStateOf(current) == nil {
 		// A find level keeps its query: it is the search itself, and the
@@ -167,31 +140,19 @@ func (m *Model) handleEnterKey() tea.Cmd {
 				}
 				current.LastCursor = current.Cursor
 				m.prepareLevelEntry(child, false)
-				m.loading = true
-				m.pendingID = child.ID
-				m.pendingLabel = item.Label
-				m.errMsg = ""
-				m.forceClearInfo()
+				m.beginPending(child.ID, item.Label)
 				return m.loadMenuCmd(child.ID, item.Label, child.Loader)
 			}
 			if child.Action != nil {
-				m.loading = true
-				m.pendingID = child.ID
-				m.pendingLabel = item.Label
-				m.errMsg = ""
-				m.forceClearInfo()
+				m.beginPending(child.ID, item.Label)
 				return m.bus.Execute(ctx, command.Request{ID: child.ID, Label: item.Label, Handler: child.Action, Item: item})
 			}
 		}
 		if node.Action != nil {
-			m.loading = true
-			m.pendingID = node.ID
-			m.pendingLabel = item.Label
-			m.errMsg = ""
-			m.forceClearInfo()
+			m.beginPending(node.ID, item.Label)
 			cmd := m.bus.Execute(ctx, command.Request{ID: node.ID, Label: item.Label, Handler: node.Action, Item: item})
-			if current.ID == "window:layout" {
-				return m.serializeLayoutCommand(cmd)
+			if behaviour.wrapAction != nil {
+				return behaviour.wrapAction(m, cmd)
 			}
 			return cmd
 		}
@@ -281,21 +242,15 @@ func (m *Model) handleKeyMsg(msg tea.Msg) tea.Cmd {
 	if m.confirmState != nil {
 		return m.handleDeleteConfirmKey(keyMsg)
 	}
-	// Extract level owns its own key routing (mode popup, shift+tab multi-select,
-	// tab/ctrl-y copy, enter insert, ctrl-f mode selector). Unhandled keys fall
-	// through to the normal handling below.
-	if current := m.currentLevel(); current != nil && current.ID == extractLevelID {
-		if cmd, handled := m.handleExtractKey(keyMsg); handled {
+	// A level may own some of its keys (see levelBehaviours); the ones it
+	// does not take fall through to the normal handling below.
+	if key := behaviourOf(m.currentLevel()).key; key != nil {
+		if cmd, handled := key(m, keyMsg); handled {
 			return cmd
 		}
 	}
 	if m.handleFindKey(keyMsg.String()) {
 		return nil
-	}
-	if current := m.currentLevel(); current != nil && current.ID == windowMoveLevelID {
-		if cmd, handled := m.handleWindowMoveKey(keyMsg); handled {
-			return cmd
-		}
 	}
 	if m.completionVisible() {
 		switch keyMsg.String() {
@@ -513,26 +468,8 @@ func (m *Model) prepareLevelEntry(node *menu.Node, direct bool) {
 // entered; the caller decides whether to push it or make it the root.
 func (m *Model) buildLevel(id string, node *menu.Node, title string, items []menu.Item) *level {
 	lvl := newLevel(id, title, items, node)
-	switch id {
-	case "resurrect:restore-from":
-		lvl.Subtitle = restoreRefreshDir(m.socketPath)
-	case "session:tree":
-		allExpanded := strings.TrimSpace(m.menuArgs) == "expanded"
-		lvl.Data = menu.NewTreeState(allExpanded)
-		m.treeSessions = m.sessions.Entries()
-		m.treeWindows = m.windows.Entries()
-		m.treePanes = m.panes.Entries()
-		lvl.Cursor = m.initialSessionTreeCursor(lvl.Items)
-	case "window:pull-from-session":
-		lvl.Data = menu.NewTreeState(false)
-		lvl.Cursor = 0
-		m.populatePullTreeData()
-	case windowMoveLevelID:
-		m.initWindowMove(lvl)
-	case extractLevelID:
-		// prepareLevelEntry already reset the category and grab area;
-		// only the bottom bar needs rendering.
-		lvl.Subtitle = extractSubtitle(m.extractCategory, m.extractGrabArea)
+	if build := levelBehaviours[id].build; build != nil {
+		build(m, lvl)
 	}
 	m.initFindLevel(lvl)
 	m.applyNodeSettings(lvl)
