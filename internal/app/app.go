@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"fmt"
+	"github.com/atomicstack/tmux-popup-control/internal/config"
 	"os"
 	"strings"
 	"time"
@@ -25,27 +26,7 @@ var (
 )
 
 // Config describes user-provided application options.
-type Config struct {
-	SocketPath          string
-	Width               int
-	Height              int
-	ShowFooter          bool
-	Verbose             bool
-	RootMenu            string
-	MenuArgs            string
-	ClientID            string
-	SessionName         string
-	SessionStorageDir   string
-	RestorePaneContents bool
-	NoPreview           bool
-	TreeStyle           string
-	MenuStyle           string
-	// ResurrectOp is set to "save" or "restore" when launched as a popup
-	// instance for the save/restore-sessions CLI subcommand.
-	ResurrectOp   string
-	ResurrectName string // snapshot name (save --name)
-	ResurrectFrom string // save file path or name (restore --from)
-}
+type Config = config.AppConfig
 
 // Run bootstraps and executes the Bubble Tea program.
 func Run(cfg Config) error {

@@ -9,8 +9,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/atomicstack/tmux-popup-control/internal/app"
 )
 
 // ErrVersionRequested is returned by Load when --version is passed.
@@ -18,7 +16,7 @@ var ErrVersionRequested = errors.New("version requested")
 
 // Config captures runtime configuration for the application.
 type Config struct {
-	App      app.Config
+	App      AppConfig
 	Logging  Logging
 	Features Features
 	Flags    map[string]string
@@ -109,7 +107,7 @@ func LoadArgs(args []string, environ []string) (Config, error) {
 	}
 
 	cfg := Config{
-		App: app.Config{
+		App: AppConfig{
 			SocketPath:          *socket,
 			Width:               *width,
 			Height:              *height,
@@ -241,4 +239,28 @@ func envOrBool(env map[string]string, key string, fallback bool) bool {
 func Validate(cfg Config) error {
 	// Additional validation hooks can be placed here as configuration evolves.
 	return nil
+}
+
+// AppConfig is what the TUI itself is started with: the part of Config that
+// internal/app consumes.
+type AppConfig struct {
+	SocketPath          string
+	Width               int
+	Height              int
+	ShowFooter          bool
+	Verbose             bool
+	RootMenu            string
+	MenuArgs            string
+	ClientID            string
+	SessionName         string
+	SessionStorageDir   string
+	RestorePaneContents bool
+	NoPreview           bool
+	TreeStyle           string
+	MenuStyle           string
+	// ResurrectOp is set to "save" or "restore" when launched as a popup
+	// instance for the save/restore-sessions CLI subcommand.
+	ResurrectOp   string
+	ResurrectName string // snapshot name (save --name)
+	ResurrectFrom string // save file path or name (restore --from)
 }

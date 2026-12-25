@@ -88,7 +88,7 @@ This is a [Bubble Tea](https://github.com/charmbracelet/bubbletea) TUI that wrap
 
 ```
 main.go                   → config loading, signal handling, app.Run(), subcommands
-internal/config/          → CLI flags + env vars → Config struct
+internal/config/          → CLI flags + env vars → Config struct (AppConfig is the part app.Run takes; app imports config, not the reverse)
 internal/app/             → wires backend.Watcher + ui.Model, runs tea.Program
 internal/backend/         → Watcher: one refresh loop driven by control-mode change hints (tmux.WatchChanges), coalesced, with a safety poll; plain 1.5s polling when hints are unavailable
 internal/state/           → SessionStore, WindowStore, PaneStore (in-memory, thread-safe); Stores.Apply turns a typed backend.Event into store updates
@@ -178,7 +178,7 @@ UI modes: `ModeMenu`, `ModePaneForm`, `ModeWindowForm`, `ModeSessionForm`, `Mode
 
 Two communication paths coexist:
 1. **gotmuxcc control-mode** (`client.go`, `sessions.go`, `windows.go`, `panes.go`, `preview.go`) — the primary path for nearly all tmux operations (list/create/rename/kill sessions and windows, switch client, display-message, capture-pane, rename/resize pane, etc.). The control client sets `new-layouts` so json v2 layouts (floating panes) round-trip.
-2. **exec `tmux` subprocess** (`command.go`, `snapshots.go`, `sessions.go`) — resilience fallbacks (`killSessionCLI`, `hasSessionCLI`, `fetchSessionsFallback`) used when control-mode races or is unavailable. Options are control-mode too: `PluginOptions` reads every `@tmux-popup-control-*` option with one `show-options -g -F` (cached until a user command invalidates it), and `ShowOption`/`Option` (env var first) serve from it — use those, never a per-option `show-options`.
+2. **exec `tmux` subprocess** (`command.go`, `snapshots.go`) — what is left on purpose: `fetchSessionsFallback` (when control mode returns no sessions), the command prompt and the keybinding menu in `internal/menu` (`tmuxCmd`: a user's command must resolve its target the way a shell `tmux` would, with `TMUX_PANE` set to the host pane), and the two startup paths that run before the server is ready for a control client (`plugin/config.go`, `deferPluginInstall` in `main.go`). Killing a session and confirming it is gone are control-mode (`sessionExists`), as is `customize-mode`. Options are control-mode too: `PluginOptions` reads every `@tmux-popup-control-*` option with one `show-options -g -F` (cached until a user command invalidates it), and `ShowOption`/`Option` (env var first) serve from it — use those, never a per-option `show-options`.
 
 `runExecCommand` is a package-level var (`func(name string, args ...string) commander`) swapped in tests with `withStubCommander`. `newTmux` is similarly swappable for `fakeClient` in tests.
 
@@ -259,7 +259,7 @@ The library is vendored under `vendor/` (git-ignored — never stage it). Change
 
 ## Pending work
 
-`context/todo.md` is the live list; don't duplicate it here. Current headline themes: the design review of 2026-12-25 (the remaining string-keyed level checks in `internal/ui` view/backend code, the size of `Model`, test seams as package globals) and the remaining exec fallbacks in `internal/tmux`.
+`context/todo.md` is the live list; don't duplicate it here. Current headline themes: the design review of 2026-12-25 (the remaining string-keyed level checks in `internal/ui` view/backend code, the size of `Model`, test seams as package globals) and the oversized functions the review lists.
 
 ## Testing patterns
 
