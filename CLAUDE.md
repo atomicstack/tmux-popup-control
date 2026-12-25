@@ -202,7 +202,7 @@ Discovers plugins from `@plugin` declarations in tmux config files (matching tpm
 
 ### Extract (`internal/extract/`, `internal/ui/extract*.go`)
 
-Captures the originating pane (viewport / pane-history / window / window-history / last-output grab areas; last-output needs OSC 133 marks) and extracts tokens by category (word, line, path, quote, s-quote, quoted, url, host, all) using patterns ported from extrakto. `Enter` sends the selection to the originating pane; `Tab`/`Ctrl-Y` copies to a tmux buffer and, best-effort, the system clipboard via `internal/clipboard`. The tmux buffer is the source of truth; clipboard failure never blocks the copy.
+Captures text by grab area — pane (the originating pane's screen, the default), pane-history, viewport (every pane the window shows; `tmux.VisiblePaneIDs`), window-history, last-output (needs OSC 133 marks); the multi-pane areas skip the popup's own floating pane — and extracts tokens by category (word, line, path, quote, s-quote, quoted, url, host, all) using patterns ported from extrakto. `Enter` sends the selection to the originating pane; `Tab`/`Ctrl-Y` copies to a tmux buffer and, best-effort, the system clipboard via `internal/clipboard`. The tmux buffer is the source of truth; clipboard failure never blocks the copy.
 
 ### Command prompt and completion (`internal/cmdparse/`, `internal/cmdhelp/`, `internal/ui/completion*.go`)
 

@@ -24,11 +24,14 @@ var errNoCommandOutput = errors.New("no command output found: this pane's shell 
 // extractWindowPanesFn is swappable in tests.
 var extractWindowPanesFn = tmux.WindowPaneIDs
 
+// extractVisiblePanesFn is swappable in tests.
+var extractVisiblePanesFn = tmux.VisiblePaneIDs
+
 // captureForArea captures pane/window text for ctx.ExtractGrabArea:
-//   - Viewport: the originating pane's visible screen.
+//   - Pane: the originating pane's visible screen.
+//   - Viewport: the visible screen of every pane the originating window
+//     shows, joined in pane-index order.
 //   - PaneHistory: the originating pane's full scrollback.
-//   - Window: the visible screen of every pane in the originating window,
-//     joined in pane-index order.
 //   - WindowHistory: the full scrollback of every pane in the originating
 //     window, joined in pane-index order.
 //   - LastOutput: the output of the originating pane's most recent command
@@ -48,38 +51,32 @@ func captureForArea(ctx Context) (string, error) {
 		return output, nil
 	case extract.PaneHistory:
 		return extractScrollbackFn(ctx.SocketPath, target)
-	case extract.Window:
-		ids, err := extractWindowPanesFn(ctx.SocketPath, target)
-		if err != nil {
-			return "", err
-		}
-		parts := make([]string, 0, len(ids))
-		for _, id := range ids {
-			text, err := extractCaptureFn(ctx.SocketPath, id)
-			if err != nil {
-				return "", err
-			}
-			parts = append(parts, text)
-		}
-		return strings.Join(parts, "\n"), nil
+	case extract.Viewport:
+		return captureEach(ctx, target, extractVisiblePanesFn, extractCaptureFn)
 	case extract.WindowHistory:
-		ids, err := extractWindowPanesFn(ctx.SocketPath, target)
-		if err != nil {
-			return "", err
-		}
-		parts := make([]string, 0, len(ids))
-		for _, id := range ids {
-			text, err := extractScrollbackFn(ctx.SocketPath, id)
-			if err != nil {
-				return "", err
-			}
-			parts = append(parts, text)
-		}
-		return strings.Join(parts, "\n"), nil
+		return captureEach(ctx, target, extractWindowPanesFn, extractScrollbackFn)
 	default:
-		// extract.Viewport, and any unrecognized value, treated as viewport.
+		// extract.Pane, and any unrecognized value.
 		return extractCaptureFn(ctx.SocketPath, target)
 	}
+}
+
+// captureEach captures every pane that panes lists for target and joins the
+// results in that order.
+func captureEach(ctx Context, target string, panes func(string, string) ([]string, error), capture func(string, string) (string, error)) (string, error) {
+	ids, err := panes(ctx.SocketPath, target)
+	if err != nil {
+		return "", err
+	}
+	parts := make([]string, 0, len(ids))
+	for _, id := range ids {
+		text, err := capture(ctx.SocketPath, id)
+		if err != nil {
+			return "", err
+		}
+		parts = append(parts, text)
+	}
+	return strings.Join(parts, "\n"), nil
 }
 
 // loadExtractMenu captures pane/window text per ctx.ExtractGrabArea and

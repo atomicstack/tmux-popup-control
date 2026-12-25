@@ -6,9 +6,11 @@ import "strings"
 type GrabArea int
 
 const (
-	Viewport GrabArea = iota
+	// Pane is the originating pane's visible screen.
+	Pane GrabArea = iota
 	PaneHistory
-	Window
+	// Viewport is the visible screen of every pane the window shows.
+	Viewport
 	WindowHistory
 	// LastOutput is the output of the pane's most recent command, which
 	// tmux knows when the shell marks it with OSC 133.
@@ -16,31 +18,31 @@ const (
 )
 
 // DefaultGrabArea is the grab area shown when the extract view first opens.
-const DefaultGrabArea = Viewport
+const DefaultGrabArea = Pane
 
 // grabAreaOrder is the cycle order.
-var grabAreaOrder = []GrabArea{Viewport, PaneHistory, Window, WindowHistory, LastOutput}
+var grabAreaOrder = []GrabArea{Pane, PaneHistory, Viewport, WindowHistory, LastOutput}
 
 // GrabAreas returns the grab-area cycle order
-// (viewport→pane-history→window→window-history→last-output).
+// (pane→pane-history→viewport→window-history→last-output).
 // Callers get a copy, so mutating the returned slice cannot corrupt the
 // package-level cycle order used by Next().
 func GrabAreas() []GrabArea { return append([]GrabArea(nil), grabAreaOrder...) }
 
 func (a GrabArea) String() string {
 	switch a {
-	case Viewport:
-		return "viewport"
+	case Pane:
+		return "pane"
 	case PaneHistory:
 		return "pane-history"
-	case Window:
-		return "window"
+	case Viewport:
+		return "viewport"
 	case WindowHistory:
 		return "window-history"
 	case LastOutput:
 		return "last-output"
 	default:
-		return "viewport"
+		return "pane"
 	}
 }
 
@@ -56,9 +58,13 @@ func (a GrabArea) Next() GrabArea {
 }
 
 // ParseGrabArea returns the grab area with the given name, as String prints
-// it. An unknown name gives the default area and false.
+// it. "window" is the old name of the viewport area. An unknown name gives
+// the default area and false.
 func ParseGrabArea(name string) (GrabArea, bool) {
 	name = strings.TrimSpace(name)
+	if name == "window" {
+		return Viewport, true
+	}
 	for _, area := range grabAreaOrder {
 		if area.String() == name {
 			return area, true

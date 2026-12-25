@@ -4,9 +4,9 @@ import "testing"
 
 func TestGrabAreaString(t *testing.T) {
 	cases := map[GrabArea]string{
+		Pane:          "pane",
 		Viewport:      "viewport",
 		PaneHistory:   "pane-history",
-		Window:        "window",
 		WindowHistory: "window-history",
 		LastOutput:    "last-output",
 	}
@@ -16,15 +16,15 @@ func TestGrabAreaString(t *testing.T) {
 		}
 	}
 
-	// out-of-range value falls back to viewport.
-	if got := GrabArea(99).String(); got != "viewport" {
-		t.Errorf("GrabArea(99).String() = %q, want %q", got, "viewport")
+	// out-of-range value falls back to pane.
+	if got := GrabArea(99).String(); got != "pane" {
+		t.Errorf("GrabArea(99).String() = %q, want %q", got, "pane")
 	}
 }
 
 func TestGrabAreaNextWraps(t *testing.T) {
-	order := []GrabArea{Viewport, PaneHistory, Window, WindowHistory, LastOutput, Viewport}
-	got := Viewport
+	order := []GrabArea{Pane, PaneHistory, Viewport, WindowHistory, LastOutput, Pane}
+	got := Pane
 	for i := 1; i < len(order); i++ {
 		got = got.Next()
 		if got != order[i] {
@@ -34,8 +34,8 @@ func TestGrabAreaNextWraps(t *testing.T) {
 }
 
 func TestDefaultGrabArea(t *testing.T) {
-	if DefaultGrabArea != Viewport {
-		t.Fatalf("DefaultGrabArea = %v, want Viewport", DefaultGrabArea)
+	if DefaultGrabArea != Pane {
+		t.Fatalf("DefaultGrabArea = %v, want Pane", DefaultGrabArea)
 	}
 }
 
@@ -43,7 +43,7 @@ func TestDefaultGrabArea(t *testing.T) {
 // for the grab-area cycle order, and that callers cannot mutate package
 // state through the returned slice.
 func TestGrabAreasMatchesCycle(t *testing.T) {
-	want := []GrabArea{Viewport, PaneHistory, Window, WindowHistory, LastOutput}
+	want := []GrabArea{Pane, PaneHistory, Viewport, WindowHistory, LastOutput}
 	got := GrabAreas()
 	if len(got) != len(want) {
 		t.Fatalf("GrabAreas() = %v, want %v", got, want)
@@ -57,7 +57,7 @@ func TestGrabAreasMatchesCycle(t *testing.T) {
 	// mutating the returned slice must not affect a second call.
 	got[0] = WindowHistory
 	second := GrabAreas()
-	if second[0] != Viewport {
+	if second[0] != Pane {
 		t.Fatalf("GrabAreas() copy semantics broken: mutating first result changed second call: %v", second)
 	}
 }
@@ -68,6 +68,9 @@ func TestParseGrabArea(t *testing.T) {
 		if !ok || got != area {
 			t.Errorf("ParseGrabArea(%q) = %v, %v, want %v, true", area.String(), got, ok, area)
 		}
+	}
+	if got, ok := ParseGrabArea("window"); !ok || got != Viewport {
+		t.Errorf("ParseGrabArea(window) = %v, %v, want the viewport area, true", got, ok)
 	}
 	for _, name := range []string{"", "expanded", "Last-Output"} {
 		if got, ok := ParseGrabArea(name); ok || got != DefaultGrabArea {

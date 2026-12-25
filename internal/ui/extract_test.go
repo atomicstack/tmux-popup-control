@@ -1120,8 +1120,8 @@ func TestExtractAreaCtrlGOpensPopupAndAdvances(t *testing.T) {
 	m := NewModel(ModelConfig{Width: 80, Height: 24, RootMenu: "extract", SocketPath: "x"})
 	h := NewHarness(m)
 
-	if got := h.Model().extractGrabArea; got != extract.Viewport {
-		t.Fatalf("initial area = %v, want viewport", got)
+	if got := h.Model().extractGrabArea; got != extract.Pane {
+		t.Fatalf("initial area = %v, want pane", got)
 	}
 	if h.Model().extractAreaPopupVisible() {
 		t.Fatalf("area popup should not be open before ctrl-g")
@@ -1152,9 +1152,9 @@ func TestExtractAreaCtrlGAdvancesWithWrap(t *testing.T) {
 	if got := h.Model().extractGrabArea; got != extract.PaneHistory {
 		t.Fatalf("after first ctrl-g area = %v, want pane-history", got)
 	}
-	h.Send(ctrlG()) // advance to window
-	if got := h.Model().extractGrabArea; got != extract.Window {
-		t.Fatalf("after second ctrl-g area = %v, want window", got)
+	h.Send(ctrlG()) // advance to viewport
+	if got := h.Model().extractGrabArea; got != extract.Viewport {
+		t.Fatalf("after second ctrl-g area = %v, want viewport", got)
 	}
 	h.Send(ctrlG()) // advance to window-history
 	if got := h.Model().extractGrabArea; got != extract.WindowHistory {
@@ -1164,14 +1164,14 @@ func TestExtractAreaCtrlGAdvancesWithWrap(t *testing.T) {
 	if got := h.Model().extractGrabArea; got != extract.LastOutput {
 		t.Fatalf("after fourth ctrl-g area = %v, want last-output", got)
 	}
-	h.Send(ctrlG()) // wraps back to viewport
-	if got := h.Model().extractGrabArea; got != extract.Viewport {
-		t.Fatalf("ctrl-g should wrap from last-output back to viewport, got %v", got)
+	h.Send(ctrlG()) // wraps back to pane
+	if got := h.Model().extractGrabArea; got != extract.Pane {
+		t.Fatalf("ctrl-g should wrap from last-output back to pane, got %v", got)
 	}
 }
 
 // TestExtractAreaPopupUpWrapsToPreviousArea verifies up from the first area
-// (viewport) wraps to the last (last-output), mirroring the mode popup.
+// (pane) wraps to the last (last-output), mirroring the mode popup.
 func TestExtractAreaPopupUpWrapsToPreviousArea(t *testing.T) {
 	t.Cleanup(menu.SetExtractFlaggedForTest(func(sock, target string) (string, error) {
 		return "P $ ls\nO /tmp/out.txt\nP $\n", nil
@@ -1184,13 +1184,13 @@ func TestExtractAreaPopupUpWrapsToPreviousArea(t *testing.T) {
 	h := NewHarness(m)
 
 	h.Send(ctrlG())                          // open and advance to pane-history
-	h.Send(tea.KeyPressMsg{Code: tea.KeyUp}) // back to viewport (index 0)
-	if h.Model().extractGrabArea != extract.Viewport {
-		t.Fatalf("up from pane-history should return to viewport, got %v", h.Model().extractGrabArea)
+	h.Send(tea.KeyPressMsg{Code: tea.KeyUp}) // back to pane (index 0)
+	if h.Model().extractGrabArea != extract.Pane {
+		t.Fatalf("up from pane-history should return to pane, got %v", h.Model().extractGrabArea)
 	}
 	h.Send(tea.KeyPressMsg{Code: tea.KeyUp}) // up wraps to the last area (last-output)
 	if h.Model().extractGrabArea != extract.LastOutput {
-		t.Fatalf("up from viewport should wrap to last-output, got %v", h.Model().extractGrabArea)
+		t.Fatalf("up from pane should wrap to last-output, got %v", h.Model().extractGrabArea)
 	}
 }
 
@@ -1228,13 +1228,13 @@ func TestExtractAreaPopupEscRevertsToPrePopupArea(t *testing.T) {
 	m := NewModel(ModelConfig{Width: 80, Height: 24, RootMenu: "extract", SocketPath: "x"})
 	h := NewHarness(m)
 
-	h.Send(ctrlG()) // open and advance from viewport to pane-history
+	h.Send(ctrlG()) // open and advance from pane to pane-history
 	if h.Model().extractGrabArea != extract.PaneHistory {
 		t.Fatalf("want pane-history after advance, got %v", h.Model().extractGrabArea)
 	}
 	h.Send(tea.KeyPressMsg{Code: tea.KeyEscape}) // revert
-	if h.Model().extractGrabArea != extract.Viewport {
-		t.Fatalf("esc should revert to viewport, got %v", h.Model().extractGrabArea)
+	if h.Model().extractGrabArea != extract.Pane {
+		t.Fatalf("esc should revert to pane, got %v", h.Model().extractGrabArea)
 	}
 	if h.Model().extractAreaPopupVisible() {
 		t.Fatalf("esc should close the area popup")
@@ -1287,8 +1287,8 @@ func TestExtractAreaChangeUpdatesMenuContextAndReloadsItems(t *testing.T) {
 	m := NewModel(ModelConfig{Width: 80, Height: 24, RootMenu: "extract", SocketPath: "test.sock"})
 	h := NewHarness(m)
 
-	if got := h.Model().menuContext().ExtractGrabArea; got != extract.Viewport {
-		t.Fatalf("initial menuContext ExtractGrabArea = %v, want viewport", got)
+	if got := h.Model().menuContext().ExtractGrabArea; got != extract.Pane {
+		t.Fatalf("initial menuContext ExtractGrabArea = %v, want pane", got)
 	}
 	seqBefore := h.Model().extractSeq
 
@@ -1385,8 +1385,8 @@ func TestExtractCombinedBottomBarShowsModeAndArea(t *testing.T) {
 	if !strings.Contains(view, "mode: word <^f>") {
 		t.Fatalf("expected mode segment 'mode: word <^f>', got:\n%s", view)
 	}
-	if !strings.Contains(view, "area: viewport <^g>") {
-		t.Fatalf("expected area segment 'area: viewport <^g>', got:\n%s", view)
+	if !strings.Contains(view, "area: pane <^g>") {
+		t.Fatalf("expected area segment 'area: pane <^g>', got:\n%s", view)
 	}
 	if !strings.Contains(view, "insert: <Enter>") {
 		t.Fatalf("expected insert action hint 'insert: <Enter>', got:\n%s", view)
@@ -1420,12 +1420,12 @@ func TestExtractAreaAnchorColMatchesAreaValueColumn(t *testing.T) {
 	if subtitleLine == "" {
 		t.Fatalf("could not find the extract subtitle line in the view")
 	}
-	idx := strings.Index(subtitleLine, "viewport")
+	idx := strings.Index(subtitleLine, "pane")
 	if idx < 0 {
-		t.Fatalf("expected %q to contain the area value %q", subtitleLine, "viewport")
+		t.Fatalf("expected %q to contain the area value %q", subtitleLine, "pane")
 	}
 	if got := h.Model().extractAreaAnchorCol(); got != idx {
-		t.Fatalf("extractAreaAnchorCol() = %d, want %d (column of %q on the subtitle line %q)", got, idx, "viewport", subtitleLine)
+		t.Fatalf("extractAreaAnchorCol() = %d, want %d (column of %q on the subtitle line %q)", got, idx, "pane", subtitleLine)
 	}
 }
 
@@ -1444,7 +1444,7 @@ func TestExtractLastOutputWithoutMarksShowsWhy(t *testing.T) {
 	h := NewHarness(m)
 
 	h.Send(ctrlG())                          // open the area popup on pane-history
-	h.Send(tea.KeyPressMsg{Code: tea.KeyUp}) // viewport
+	h.Send(tea.KeyPressMsg{Code: tea.KeyUp}) // pane
 	h.Send(tea.KeyPressMsg{Code: tea.KeyUp}) // wraps to last-output
 	if got := h.Model().extractGrabArea; got != extract.LastOutput {
 		t.Fatalf("area = %v, want last-output", got)
@@ -1460,12 +1460,12 @@ func TestExtractLastOutputWithoutMarksShowsWhy(t *testing.T) {
 		t.Errorf("errMsg = %q, want the reason", h.Model().errMsg)
 	}
 
-	h.Send(ctrlG()) // on to viewport again
-	if got := h.Model().extractGrabArea; got != extract.Viewport {
-		t.Fatalf("area after ctrl-g = %v, want viewport", got)
+	h.Send(ctrlG()) // on to pane again
+	if got := h.Model().extractGrabArea; got != extract.Pane {
+		t.Fatalf("area after ctrl-g = %v, want pane", got)
 	}
 	if h.Model().errMsg != "" || len(h.Model().currentLevel().Items) == 0 {
-		t.Errorf("viewport after the failed area: errMsg %q, items %v", h.Model().errMsg, h.Model().currentLevel().Items)
+		t.Errorf("pane after the failed area: errMsg %q, items %v", h.Model().errMsg, h.Model().currentLevel().Items)
 	}
 }
 
@@ -1474,7 +1474,7 @@ func TestExtractLastOutputWithoutMarksShowsWhy(t *testing.T) {
 // --menu-args last-output), and that anything else keeps the default.
 func TestExtractMenuArgsPickInitialGrabArea(t *testing.T) {
 	t.Cleanup(menu.SetExtractCaptureForTest(func(sock, target string) (string, error) {
-		return "viewport-token", nil
+		return "pane-token", nil
 	}))
 	t.Cleanup(menu.SetExtractFlaggedForTest(func(sock, target string) (string, error) {
 		return "P $ old\nO old-token\nP $ new\nO new-token\nP $ \n", nil
@@ -1493,7 +1493,7 @@ func TestExtractMenuArgsPickInitialGrabArea(t *testing.T) {
 	}
 
 	m = NewModel(ModelConfig{Width: 80, Height: 24, RootMenu: "extract", MenuArgs: "nonsense", SocketPath: "x"})
-	if got := m.extractGrabArea; got != extract.Viewport {
-		t.Errorf("area for unknown menu args = %v, want viewport", got)
+	if got := m.extractGrabArea; got != extract.Pane {
+		t.Errorf("area for unknown menu args = %v, want pane", got)
 	}
 }

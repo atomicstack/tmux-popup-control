@@ -35,7 +35,7 @@ func TestLoadExtractMenuWord(t *testing.T) {
 }
 
 func TestCaptureForArea(t *testing.T) {
-	t.Run("viewport", func(t *testing.T) {
+	t.Run("pane", func(t *testing.T) {
 		origCapture := extractCaptureFn
 		origScrollback := extractScrollbackFn
 		origWindowPanes := extractWindowPanesFn
@@ -51,15 +51,15 @@ func TestCaptureForArea(t *testing.T) {
 			return "viewport text", nil
 		}
 		extractScrollbackFn = func(socket, target string) (string, error) {
-			t.Fatalf("extractScrollbackFn should not be called for viewport")
+			t.Fatalf("extractScrollbackFn should not be called for pane")
 			return "", nil
 		}
 		extractWindowPanesFn = func(socket, target string) ([]string, error) {
-			t.Fatalf("extractWindowPanesFn should not be called for viewport")
+			t.Fatalf("extractWindowPanesFn should not be called for pane")
 			return nil, nil
 		}
 
-		got, err := captureForArea(Context{ExtractGrabArea: extract.Viewport})
+		got, err := captureForArea(Context{ExtractGrabArea: extract.Pane})
 		if err != nil {
 			t.Fatalf("captureForArea: %v", err)
 		}
@@ -102,18 +102,18 @@ func TestCaptureForArea(t *testing.T) {
 		}
 	})
 
-	t.Run("window", func(t *testing.T) {
+	t.Run("viewport", func(t *testing.T) {
 		origCapture := extractCaptureFn
 		origScrollback := extractScrollbackFn
-		origWindowPanes := extractWindowPanesFn
+		origVisiblePanes := extractVisiblePanesFn
 		defer func() {
 			extractCaptureFn = origCapture
 			extractScrollbackFn = origScrollback
-			extractWindowPanesFn = origWindowPanes
+			extractVisiblePanesFn = origVisiblePanes
 		}()
 
 		var capturedIDs []string
-		extractWindowPanesFn = func(socket, target string) ([]string, error) {
+		extractVisiblePanesFn = func(socket, target string) ([]string, error) {
 			return []string{"%1", "%2"}, nil
 		}
 		extractCaptureFn = func(socket, target string) (string, error) {
@@ -127,11 +127,11 @@ func TestCaptureForArea(t *testing.T) {
 			return "", nil
 		}
 		extractScrollbackFn = func(socket, target string) (string, error) {
-			t.Fatalf("extractScrollbackFn should not be called for window")
+			t.Fatalf("extractScrollbackFn should not be called for viewport")
 			return "", nil
 		}
 
-		got, err := captureForArea(Context{ExtractGrabArea: extract.Window})
+		got, err := captureForArea(Context{ExtractGrabArea: extract.Viewport})
 		if err != nil {
 			t.Fatalf("captureForArea: %v", err)
 		}

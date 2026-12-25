@@ -2,6 +2,7 @@ package tmux
 
 import (
 	"cmp"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -52,33 +53,59 @@ func CaptureFlaggedScrollback(socketPath, target string) (string, error) {
 }
 
 // WindowPaneIDs returns the pane ids of the window containing paneTarget,
-// ordered by pane index ascending.
+// ordered by pane index ascending. The popup's own pane, a floating pane of
+// that same window, is left out: its text is this program's interface.
 func WindowPaneIDs(socketPath, paneTarget string) ([]string, error) {
+	ids, _, err := windowPanes(socketPath, paneTarget)
+	return ids, err
+}
+
+// VisiblePaneIDs returns the panes of paneTarget's window that are on
+// screen, ordered by pane index: all of them (bar the popup's own), or
+// paneTarget alone while the window is zoomed.
+func VisiblePaneIDs(socketPath, paneTarget string) ([]string, error) {
+	ids, zoomed, err := windowPanes(socketPath, paneTarget)
+	if err != nil {
+		return nil, err
+	}
+	if zoomed && slices.Contains(ids, paneTarget) {
+		return []string{paneTarget}, nil
+	}
+	return ids, nil
+}
+
+// windowPanes lists the panes of paneTarget's window by pane index, without
+// the popup's own pane, and reports whether the window is zoomed.
+func windowPanes(socketPath, paneTarget string) ([]string, bool, error) {
 	client, err := newTmux(socketPath)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	lines, err := client.ListPanesFormat(paneTarget, "", "#{pane_index}\t#{pane_id}")
+	lines, err := client.ListPanesFormat(paneTarget, "", "#{pane_index}\t#{pane_id}\t#{window_zoomed_flag}")
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
+	own := strings.TrimSpace(os.Getenv("TMUX_PANE"))
 	type indexedPane struct {
 		index int
 		id    string
 	}
 	panes := make([]indexedPane, 0, len(lines))
+	zoomed := false
 	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
-			continue
-		}
-		fields := strings.Split(trimmed, "\t")
-		if len(fields) != 2 || fields[0] == "" || fields[1] == "" {
+		fields := strings.Split(strings.TrimSpace(line), "\t")
+		if len(fields) < 2 || fields[0] == "" || fields[1] == "" {
 			continue
 		}
 		index, err := strconv.Atoi(fields[0])
 		if err != nil {
+			continue
+		}
+		if len(fields) > 2 && fields[2] == "1" {
+			zoomed = true
+		}
+		if fields[1] == own && own != paneTarget {
 			continue
 		}
 		panes = append(panes, indexedPane{index: index, id: fields[1]})
@@ -90,7 +117,7 @@ func WindowPaneIDs(socketPath, paneTarget string) ([]string, error) {
 	for i, p := range panes {
 		ids[i] = p.id
 	}
-	return ids, nil
+	return ids, zoomed, nil
 }
 
 // InsertText sets a paste buffer to text and pastes it into target without

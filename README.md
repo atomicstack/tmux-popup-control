@@ -193,7 +193,7 @@ list plus the env vars and tmux options that override each default.
   and a live user-option loader exposes user-defined `@…` options
 
 ### Extract (extrakto-style)
-- Captures the originating pane's visible screen and extracts tokens to
+- Captures pane text (by default the originating pane's visible screen) and extracts tokens to
   fuzzy-find, then insert or copy — retype paths, URLs, git hashes, and
   command output without reaching for the mouse (works over SSH, since it
   operates on captured text)
@@ -202,9 +202,10 @@ list plus the env vars and tmux options that override each default.
   (hostname from urls — `scheme://`, `user@host:` scp, etc.), and **all**
   (path ∪ url ∪ quote ∪ s-quote). Patterns ported from extrakto's filter
   definitions
-- Grab areas (capture scope): **viewport** (current pane, visible screen —
-  default), **pane-history** (current pane, full scrollback), **window** (every
-  pane in the current window, viewport), **window-history** (every pane,
+- Grab areas (capture scope): **pane** (current pane, visible screen —
+  default), **pane-history** (current pane, full scrollback), **viewport**
+  (the visible screen of every pane the current window shows; just the
+  current pane while the window is zoomed), **window-history** (every pane,
   full scrollback), and **last-output** (the output of the
   current pane's most recent command that printed anything; needs a shell
   that marks its commands with OSC 133, otherwise the area says so)
