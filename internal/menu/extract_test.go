@@ -186,8 +186,8 @@ func TestCaptureForArea(t *testing.T) {
 }
 
 func TestExtractRegisteredAsCategory(t *testing.T) {
-	if _, ok := CategoryLoaders()["extract"]; !ok {
-		t.Fatal("extract not in CategoryLoaders")
+	if node, ok := BuildRegistry().Find("extract"); !ok || node.Loader == nil {
+		t.Fatal("extract has no loader in the registry")
 	}
 	found := false
 	for _, it := range RootItems() {

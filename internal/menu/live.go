@@ -17,44 +17,20 @@ const (
 	LivePanes
 )
 
-// LiveLevel declares how a menu level showing tmux state rebuilds its items
-// from a fresh Context whenever its Source changes.
+// LiveLevel is a menu level whose node table row declares a plain "rebuild
+// the items from context" refresh (NodeSpec.Live).
 type LiveLevel struct {
 	ID     string
 	Source LiveSource
 	Items  func(Context) []Item
 }
 
-// liveLevels is the table of levels with a plain "rebuild items from context"
-// refresh. Order is preserved per source. Levels needing bespoke refresh logic
-// (session:tree, window:pull-from-session, window move, restore picker) are
-// handled by the UI and are deliberately absent.
-var liveLevels = []LiveLevel{
-	{ID: "session:switch", Source: LiveSessions, Items: SessionSwitchMenuItems},
-	{ID: "session:rename", Source: LiveSessions, Items: func(c Context) []Item { return SessionRenameItems(c.Sessions) }},
-	{ID: "session:detach", Source: LiveSessions, Items: func(c Context) []Item { return SessionEntriesToItems(c.Sessions) }},
-	{ID: "session:kill", Source: LiveSessions, Items: func(c Context) []Item { return SessionEntriesToItems(c.Sessions) }},
-	{ID: "window:push-to-session", Source: LiveSessions, Items: WindowPushToSessionItems},
-
-	{ID: "window:switch", Source: LiveWindows, Items: WindowSwitchItems},
-	{ID: "window:swap", Source: LiveWindows, Items: WindowSwapItems},
-	{ID: "window:kill", Source: LiveWindows, Items: WindowSwapItems},
-	{ID: "window:link", Source: LiveWindows, Items: WindowLinkItems},
-
-	{ID: "pane:switch", Source: LivePanes, Items: PaneSwitchItems},
-	{ID: "pane:break", Source: LivePanes, Items: PaneBreakItems},
-	{ID: "pane:join", Source: LivePanes, Items: PaneJoinItems},
-	{ID: "pane:swap", Source: LivePanes, Items: PaneSwapItems},
-	{ID: "pane:kill", Source: LivePanes, Items: PaneKillItems},
-	{ID: "pane:rename", Source: LivePanes, Items: func(c Context) []Item { return PaneEntriesToItems(c.Panes) }},
-}
-
 // LiveLevels returns, in refresh order, the live levels rebuilt from src.
 func LiveLevels(src LiveSource) []LiveLevel {
 	var out []LiveLevel
-	for _, l := range liveLevels {
-		if l.Source == src {
-			out = append(out, l)
+	for _, spec := range nodeSpecs {
+		if spec.Live != nil && spec.Live.Source == src {
+			out = append(out, LiveLevel{ID: spec.ID, Source: src, Items: spec.Live.Items})
 		}
 	}
 	return out
@@ -62,9 +38,9 @@ func LiveLevels(src LiveSource) []LiveLevel {
 
 // LiveLevelItems returns the item builder for a live level id.
 func LiveLevelItems(id string) (func(Context) []Item, bool) {
-	for _, l := range liveLevels {
-		if l.ID == id {
-			return l.Items, true
+	for _, spec := range nodeSpecs {
+		if spec.ID == id && spec.Live != nil {
+			return spec.Live.Items, true
 		}
 	}
 	return nil, false

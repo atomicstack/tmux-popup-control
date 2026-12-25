@@ -98,7 +98,8 @@ func TestWindowMoveEnterAfterMovingRunsMove(t *testing.T) {
 func TestWindowMoveFromSubmenuEscapeReturnsToWindowMenu(t *testing.T) {
 	m := seedWindowMoveModel(t)
 	m.applyRootMenuOverride("window")
-	items, _ := menu.ActionLoaders()[windowMoveLevelID](m.menuContext())
+	node, _ := m.registry.Find(windowMoveLevelID)
+	items, _ := node.Loader(m.menuContext())
 	m.pendingID = windowMoveLevelID
 	m.handleCategoryLoadedMsg(categoryLoadedMsg{id: windowMoveLevelID, title: "move", items: items})
 	if got := m.currentLevel().ID; got != windowMoveLevelID {

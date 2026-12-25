@@ -117,17 +117,13 @@ Packages marked consumer-agnostic must not import bubbletea, lipgloss, tmux or m
 
 ### Menu system
 
-Menu items are identified by colon-separated IDs (e.g. `session:switch`, `pane:kill`). `internal/menu/registry.go` builds a `Registry` tree from three maps defined in `menu.go`:
-
-- `CategoryLoaders()` — top-level submenu loaders (extract, process, clipboard, keybinding, command, pane, window, session, plugins, resurrect; `customize-mode` is a leaf `ActionHandler` that targets the host pane)
-- `ActionLoaders()` — loaders for nested items within actions
-- `ActionHandlers()` — leaf actions that execute tmux operations
+Menu items are identified by colon-separated IDs (e.g. `session:switch`, `pane:kill`). Every node is declared once, as a `NodeSpec` row in `internal/menu/nodes.go`: its loader (the items of its level), its action, the `MultiSelect` / `FilterCommand` / `ContentSearch` flags and, for plain live levels, a `Live` spec (which backend data it rebuilds from, and how). `BuildRegistry` (`registry.go`), `LiveLevels` (`live.go`) and the flat menu all derive from that table — add or change a node there, nowhere else. `customize-mode` is a leaf action that targets the host pane.
 
 Root menu (`RootItems()`, in display order): extract, customize-mode, keybinding, command, pane, window, plugins, resurrect, session. `process` and `clipboard` loaders stay wired but are hidden from the root until their submenus are implemented.
 
 **Flat menu style** (`--menu-style flat` / `@tmux-popup-control-menu-style`; `internal/menu/flat.go`): `BuildFlatMenu` replaces each category in the root with its actions (`window-layout`, id `window:layout`), two levels deep only — never generated entries. The flat root's node maps entry ids to the registry's own nodes, so enter runs the ordinary navigation path; a leaf action gets the item its category menu would have passed (`FlatMenu.Original`). Every level, however entered (enter, flat entry, `--root-menu`), is built by `prepareLevelEntry` + `buildLevel` in `navigation.go` — put per-level setup there, nowhere else.
 
-The UI maintains a `stack []*level` where each level holds the current items, cursor, filter state, and viewport offset. Navigation pushes/pops levels. Multi-select (tab to mark) is enabled per node via `markMultiSelect` in `registry.go` (`window:kill`, `pane:join`, `pane:kill`, `plugins:update`, `plugins:uninstall`, `extract`).
+The UI maintains a `stack []*level` where each level holds the current items, cursor, filter state, and viewport offset. Navigation pushes/pops levels. Multi-select (tab to mark) is the `MultiSelect` flag on a node's row (`window:kill`, `pane:join`, `pane:kill`, `plugins:update`, `plugins:uninstall`, `extract`).
 
 **Display ids vs tmux targets:** menu items carry human-readable ids (`session:index`, `session:index.pane`) because that is what users filter on, but since tmux allows `:` and `.` in names those can't be parsed back into targets. Every tmux command must target the tmux id (`$N`, `@N`, `%N`) resolved through the helpers in `internal/menu/refs.go` (`SessionEntryFor` etc.), never a name.
 
@@ -139,7 +135,7 @@ The UI maintains a `stack []*level` where each level holds the current items, cu
 
 **Mouse** (`mouse.go`): `View()` rebuilds `m.hit` (a `hitMap`) on every render, recording where the list rows, tree arrows, dropdown rows, find tick box, form input and preview panel landed, so handlers test clicks against what is on screen instead of re-deriving the layout; anything new that should be clickable records its cells there from its renderer. A click moves the cursor, a second click on the same row within `doubleClickWindow` is `handleEnterKey` (on the command level it fills the prompt, as tab does). While a y/n prompt is showing, the view asks for `MouseModeAllMotion` (for button hover) and clicks outside the buttons are ignored; otherwise it stays on `MouseModeCellMotion`. Tests send SGR mouse reports with `SendText` (see `mouse_integration_test.go`).
 
-**Live data:** any level that shows tmux state must rebuild from backend updates rather than freezing a snapshot when opened; re-anchor the cursor by tmux id (see `window_move.go`, `restore_refresh.go`, `swap_target.go`). Plain "rebuild the items" levels belong in the `menu.liveLevels` table. Forms and submenus launched directly via `--root-menu` must quit on `Esc`, not pop back to the root.
+**Live data:** any level that shows tmux state must rebuild from backend updates rather than freezing a snapshot when opened; re-anchor the cursor by tmux id (see `window_move.go`, `restore_refresh.go`, `swap_target.go`). Plain "rebuild the items" levels declare `Live` on their row in `nodes.go`. Forms and submenus launched directly via `--root-menu` must quit on `Esc`, not pop back to the root.
 
 ### UI decomposition (`internal/ui/`)
 
@@ -151,7 +147,7 @@ The UI maintains a `stack []*level` where each level holds the current items, cu
 | `view.go` | `View()` rendering, side-by-side preview layout, viewport logic |
 | `mouse.go` | mouse input: the `hitMap` rebuilt by every `View()`, click / double-click / wheel / hover handling |
 | `commands.go` | backend event handling, menu loading commands |
-| `backend.go` | `waitForBackendEvent`, backend update dispatch; simple live levels rebuild via the `menu.LiveLevels` table (`internal/menu/live.go`) |
+| `backend.go` | `waitForBackendEvent`, backend update dispatch; simple live levels rebuild via `menu.LiveLevels` (rows of `nodes.go` with a `Live` spec) |
 | `prompt.go` | filter / command prompt rendering |
 | `completion.go`, `completion_datasource.go`, `completion_options.go` | command-prompt tab completion: dropdown widget, live tmux data source, option/hook/value completion with colour swatches |
 | `forms.go` | rename/new-session/save-as/pane-capture forms |
@@ -201,7 +197,7 @@ Discovers plugins from `@plugin` declarations in tmux config files (matching tpm
 
 ### Resurrect (`internal/resurrect/`)
 
-`save.go` / `restore.go` orchestrate full-server snapshots (sessions, windows, panes, json layouts including floating panes, optionally pane contents) and emit `ProgressEvent`s consumed by `ModeResurrect`; callers go through `resurrect.BackendFor(socket)` (`backend.go`), the seam for a future native tmux save-state backend. `storage.go` writes `<name>_<uuid>_<timestamp>.json` (manual) or `<uuid>_<timestamp>.json` snapshots under the storage dir and maintains a "last" pointer; autosaves are named `auto-YYYY-MM-DDTHH-MM-SS` and pruned independently (`autosave.go`, bounded by `@tmux-popup-control-autosave-max`). Restore merges windows into existing sessions idempotently. Pane-content replay waits are bounded (`replayWaitTimeout`); a pane whose replay outlives the bound is reported as an error-kind progress line and skipped, never fatal, and still-pending replays get one more bounded wait before the client switch and content removal. The progress UI renders the final failure (`resurrectFailureLines`) — a failed save/restore that showed nothing used to look exactly like a hang — so if a restore seems stuck, read the error on screen first, then the livelock postmortem referenced in memory before touching that code. Pre-json (v1) saves of windows with floating panes restore with a warning, not an abort.
+`save.go` / `restore.go` (a `saveRun` / `restoreRun` per operation, one method per phase) orchestrate full-server snapshots (sessions, windows, panes, json layouts including floating panes, optionally pane contents) and emit `ProgressEvent`s consumed by `ModeResurrect`; callers go through `resurrect.BackendFor(socket)` (`backend.go`), the seam for a future native tmux save-state backend. `storage.go` writes `<name>_<uuid>_<timestamp>.json` (manual) or `<uuid>_<timestamp>.json` snapshots under the storage dir and maintains a "last" pointer; autosaves are named `auto-YYYY-MM-DDTHH-MM-SS` and pruned independently (`autosave.go`, bounded by `@tmux-popup-control-autosave-max`). Restore merges windows into existing sessions idempotently. Pane-content replay waits are bounded (`replayWaitTimeout`); a pane whose replay outlives the bound is reported as an error-kind progress line and skipped, never fatal, and still-pending replays get one more bounded wait before the client switch and content removal. The progress UI renders the final failure (`resurrectFailureLines`) — a failed save/restore that showed nothing used to look exactly like a hang — so if a restore seems stuck, read the error on screen first, then the livelock postmortem referenced in memory before touching that code. Pre-json (v1) saves of windows with floating panes restore with a warning, not an abort.
 
 ### Extract (`internal/extract/`, `internal/ui/extract*.go`)
 
@@ -262,11 +258,11 @@ The library is vendored under `vendor/` (git-ignored — never stage it). Change
 
 ## Pending work
 
-`context/todo.md` is the live list; don't duplicate it here. Current headline themes: the design review of 2026-12-25 (string-keyed per-level behaviour in `internal/ui`, one declarative menu node table, test seams as package globals) and the remaining exec fallbacks in `internal/tmux`.
+`context/todo.md` is the live list; don't duplicate it here. Current headline themes: the design review of 2026-12-25 (string-keyed per-level behaviour in `internal/ui`, test seams as package globals) and the remaining exec fallbacks in `internal/tmux`.
 
 ## Testing patterns
 
-- Unit tests use `withStubCommander` / `withStubTmux` to inject fakes at the package-var level; resurrect uses the same `with*` pattern for its package vars.
+- Unit tests use `withStubCommander` / `withStubTmux` to inject fakes at the package-var level; resurrect's `with*Fn` helpers live in `deps_*_test.go` and swap fields of `saveDeps` / `restoreDeps`, which each run copies once when it starts.
 - `internal/ui/harness.go` provides `Harness` for driving the Bubble Tea model in tests without running a program loop. `Harness.Update` is non-draining on purpose (blocking blink commands would deadlock otherwise).
 - Golden files live in `testdata/capture/`; regenerate with `UPDATE_GOLDEN=1`.
 - Integration tests build the binary (`buildBinary`) and spin up a temporary tmux server via `StartTmuxServer` / `StartIsolatedTmuxServer` with a fresh socket per test; `launchBinary(t, bin, socket, session, rootMenu)` starts it in a pane; assert with `WaitForContent` / `WaitForAbsent`, drive with `SendKeys` / `SendText`; tear down via `KillServer`. Every tmux invocation in tests and hook scripts must pass `-S <socket>`.

@@ -21,7 +21,7 @@ type Registry struct {
 	nodes map[string]*Node
 }
 
-// BuildRegistry constructs the registry from existing loader/handler maps.
+// BuildRegistry constructs the registry from the node table (nodes.go).
 func BuildRegistry() *Registry {
 	nodes := make(map[string]*Node)
 
@@ -37,43 +37,13 @@ func BuildRegistry() *Registry {
 	root := ensure("root")
 	root.Loader = func(Context) ([]Item, error) { return RootItems(), nil }
 
-	for id, loader := range CategoryLoaders() {
-		node := ensure(id)
-		node.Loader = loader
-	}
-
-	for id, loader := range ActionLoaders() {
-		node := ensure(id)
-		node.Loader = loader
-	}
-
-	for id, action := range ActionHandlers() {
-		node := ensure(id)
-		node.Action = action
-	}
-
-	markMultiSelect := []string{
-		"window:kill",
-		"pane:join",
-		"pane:kill",
-		"plugins:update",
-		"plugins:uninstall",
-		"extract",
-	}
-	for _, id := range markMultiSelect {
-		if node, ok := nodes[id]; ok {
-			node.MultiSelect = true
-		}
-	}
-
-	if node, ok := nodes["command"]; ok {
-		node.FilterCommand = true
-	}
-
-	for _, id := range []string{PaneFindID, WindowFindID} {
-		if node, ok := nodes[id]; ok {
-			node.ContentSearch = true
-		}
+	for _, spec := range nodeSpecs {
+		node := ensure(spec.ID)
+		node.Loader = spec.Loader
+		node.Action = spec.Action
+		node.MultiSelect = spec.MultiSelect
+		node.FilterCommand = spec.FilterCommand
+		node.ContentSearch = spec.ContentSearch
 	}
 
 	for id, node := range nodes {
