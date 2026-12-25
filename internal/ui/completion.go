@@ -228,75 +228,9 @@ func (cs *completionState) view(maxWidth, maxHeight int) string {
 	if cs == nil || len(cs.filtered) == 0 {
 		return ""
 	}
-
-	maxRows := completionMaxVisible
-	if maxHeight > 0 && maxHeight < maxRows {
-		maxRows = maxHeight
-	}
-	maxRows = max(maxRows, 1)
-
-	start := 0
-	if len(cs.filtered) > maxRows {
-		switch {
-		case cs.cursor >= maxRows:
-			start = cs.cursor - maxRows + 1
-		case cs.cursor < start:
-			start = cs.cursor
-		}
-	}
-	end := min(start+maxRows, len(cs.filtered))
-	visible := cs.filtered[start:end]
+	start, visible := cs.visibleWindow(maxHeight)
 	cs.viewStart, cs.viewRows = start, len(visible)
-
-	// Measure against the entire filtered candidate set, not just the rows
-	// currently on screen. Measuring only `visible` makes the popup reflow
-	// every time the user scrolls because the widest row drifts in and out
-	// of the viewport.
-	leftWidth := 1
-	rightWidth := 0
-	hasDescriptions := false
-	for _, item := range cs.filtered {
-		if w := lipgloss.Width(item.Label); w > leftWidth {
-			leftWidth = w
-		}
-		if item.Description != "" {
-			hasDescriptions = true
-			if w := lipgloss.Width(item.Description); w > rightWidth {
-				rightWidth = w
-			}
-		}
-	}
-
-	contentWidth := leftWidth
-	if hasDescriptions {
-		contentWidth += 2 + rightWidth
-	}
-	// Apply caps from tightest to loosest: hard fixed cap, then terminal-
-	// relative cap, then leave contentWidth alone.
-	capWidth := completionMaxContentWidth
-	if maxWidth > 0 {
-		if termCap := maxWidth - 4; termCap > 0 && termCap < capWidth {
-			capWidth = termCap
-		}
-	}
-	if capWidth > 0 && contentWidth > capWidth {
-		switch {
-		case !hasDescriptions:
-			contentWidth = capWidth
-			leftWidth = capWidth
-		case leftWidth >= capWidth:
-			leftWidth = capWidth
-			rightWidth = 0
-			contentWidth = capWidth
-		default:
-			rightWidth = capWidth - leftWidth - 2
-			rightWidth = max(rightWidth, 0)
-			contentWidth = leftWidth
-			if rightWidth > 0 {
-				contentWidth += 2 + rightWidth
-			}
-		}
-	}
+	cols := cs.columns(maxWidth)
 
 	itemStyle := styles.CompletionItem
 	if itemStyle == nil {
@@ -308,58 +242,18 @@ func (cs *completionState) view(maxWidth, maxHeight int) string {
 		fallback := lipgloss.NewStyle().Reverse(true)
 		selectedStyle = &fallback
 	}
-
-	borderStyle := styles.CompletionBorder
 	borderColor := lipgloss.Color("240")
-	if borderStyle != nil {
-		borderColor = borderStyle.GetForeground()
+	if styles.CompletionBorder != nil {
+		borderColor = styles.CompletionBorder.GetForeground()
 	}
-	scrollbarCellStyle := lipgloss.NewStyle().Foreground(borderColor)
 
 	lines := make([]string, 0, len(visible))
 	for idx, item := range visible {
-		label := ansi.Truncate(item.Label, leftWidth, "…")
-		if pad := leftWidth - lipgloss.Width(label); pad > 0 {
-			label += strings.Repeat(" ", pad)
-		}
-		isSelected := start+idx == cs.cursor
 		segStyle := itemStyle
-		if isSelected {
+		if start+idx == cs.cursor {
 			segStyle = selectedStyle
 		}
-
-		// Compose the scope foreground over the segment background so the
-		// selected row keeps its scope colour instead of being repainted in
-		// the segment's own foreground.
-		labelStyle := *segStyle
-		if scopeStyle := scopeStyleFor(item.Scope); scopeStyle != nil {
-			composed := *scopeStyle
-			labelStyle = composed.Inherit(*segStyle)
-		}
-
-		description := ""
-		if hasDescriptions && rightWidth > 0 && item.Description != "" {
-			description = ansi.Truncate(item.Description, rightWidth, "…")
-		}
-		rawContent := label
-		if hasDescriptions && rightWidth > 0 {
-			rawContent += "  " + description
-		}
-		padCount := max(contentWidth-lipgloss.Width(rawContent), 0)
-
-		// Render each segment independently so an inner ANSI reset from
-		// the scope-coloured label cannot kill the segment background of
-		// the surrounding cells.
-		line := segStyle.Render(" ") + labelStyle.Render(label)
-		if hasDescriptions && rightWidth > 0 {
-			descRendered := renderScopeColouredText(description, segStyle)
-			line += segStyle.Render("  ") + descRendered
-		}
-		if padCount > 0 {
-			line += segStyle.Render(strings.Repeat(" ", padCount))
-		}
-		line += segStyle.Render(" ")
-		lines = append(lines, line)
+		lines = append(lines, cols.renderRow(item, segStyle))
 	}
 	listBlock := strings.Join(lines, "\n")
 
@@ -367,12 +261,12 @@ func (cs *completionState) view(maxWidth, maxHeight int) string {
 	// block. This keeps the scrollbar strictly outside each row's styled body
 	// so selection highlighting cannot bleed into it.
 	if scrollCells := renderScrollbar(len(cs.filtered), len(visible), start); scrollCells != nil {
+		cellStyle := lipgloss.NewStyle().Foreground(borderColor)
 		cellStrs := make([]string, len(scrollCells))
 		for i, c := range scrollCells {
-			cellStrs[i] = scrollbarCellStyle.Render(string(c))
+			cellStrs[i] = cellStyle.Render(string(c))
 		}
-		scrollColumn := strings.Join(cellStrs, "\n")
-		listBlock = lipgloss.JoinHorizontal(lipgloss.Top, listBlock, scrollColumn)
+		listBlock = lipgloss.JoinHorizontal(lipgloss.Top, listBlock, strings.Join(cellStrs, "\n"))
 	}
 
 	popup := lipgloss.NewStyle().
@@ -387,8 +281,85 @@ func (cs *completionState) view(maxWidth, maxHeight int) string {
 		helpLine := " " + renderScopeColouredText(desc, styles.FilterPlaceholder) + " "
 		popup = lipgloss.JoinVertical(lipgloss.Left, popup, helpLine)
 	}
-
 	return popup
+}
+
+// visibleWindow returns the candidates that fit in maxHeight rows, scrolled
+// so the cursor is among them, and the index of the first.
+func (cs *completionState) visibleWindow(maxHeight int) (int, []completionItem) {
+	maxRows := completionMaxVisible
+	if maxHeight > 0 && maxHeight < maxRows {
+		maxRows = maxHeight
+	}
+	maxRows = max(maxRows, 1)
+	start := 0
+	if len(cs.filtered) > maxRows && cs.cursor >= maxRows {
+		start = cs.cursor - maxRows + 1
+	}
+	return start, cs.filtered[start:min(start+maxRows, len(cs.filtered))]
+}
+
+// completionColumns is the dropdown's layout: a label column and, when any
+// candidate has a description and there is room, a description column.
+type completionColumns struct {
+	label, description, content int
+}
+
+// columns measures the layout against the entire filtered candidate set, not
+// just the rows on screen: measuring only those makes the popup reflow as the
+// user scrolls, because the widest row drifts in and out of the viewport.
+func (cs *completionState) columns(maxWidth int) completionColumns {
+	cols := completionColumns{label: 1}
+	for _, item := range cs.filtered {
+		cols.label = max(cols.label, lipgloss.Width(item.Label))
+		cols.description = max(cols.description, lipgloss.Width(item.Description))
+	}
+	// Caps from tightest to loosest: the fixed cap, then the terminal's.
+	capWidth := completionMaxContentWidth
+	if termCap := maxWidth - 4; maxWidth > 0 && termCap > 0 && termCap < capWidth {
+		capWidth = termCap
+	}
+	if capWidth > 0 {
+		cols.label = min(cols.label, capWidth)
+		if cols.description > 0 {
+			cols.description = min(cols.description, max(capWidth-cols.label-2, 0))
+		}
+	}
+	cols.content = cols.label
+	if cols.description > 0 {
+		cols.content += 2 + cols.description
+	}
+	return cols
+}
+
+// renderRow draws one candidate in segStyle, the plain or the selected style.
+func (c completionColumns) renderRow(item completionItem, segStyle *lipgloss.Style) string {
+	label := ansi.Truncate(item.Label, c.label, "…")
+	if pad := c.label - lipgloss.Width(label); pad > 0 {
+		label += strings.Repeat(" ", pad)
+	}
+	// Compose the scope foreground over the segment background so the
+	// selected row keeps its scope colour instead of being repainted in
+	// the segment's own foreground.
+	labelStyle := *segStyle
+	if scopeStyle := scopeStyleFor(item.Scope); scopeStyle != nil {
+		composed := *scopeStyle
+		labelStyle = composed.Inherit(*segStyle)
+	}
+	// Render each segment independently so an inner ANSI reset from the
+	// scope-coloured label cannot kill the segment background of the
+	// surrounding cells.
+	line := segStyle.Render(" ") + labelStyle.Render(label)
+	used := lipgloss.Width(label)
+	if c.description > 0 {
+		description := ansi.Truncate(item.Description, c.description, "…")
+		line += segStyle.Render("  ") + renderScopeColouredText(description, segStyle)
+		used += 2 + lipgloss.Width(description)
+	}
+	if pad := c.content - used; pad > 0 {
+		line += segStyle.Render(strings.Repeat(" ", pad))
+	}
+	return line + segStyle.Render(" ")
 }
 
 // scopeStyleFor returns the theme style for an OptionScope or nil when
