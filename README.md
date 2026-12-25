@@ -1,13 +1,16 @@
 # tmux-popup-control
 
-Current version: **v0.22.0** — see the [release
+Current version: **v0.23.0** — see the [release
 notes](https://github.com/atomicstack/tmux-popup-control/releases/latest)
 for the latest changes.
 
 Built and tested against tmux `next-3.9` at
-[`95c1c3d7`](https://github.com/tmux/tmux/commit/95c1c3d7c50795170fd95ec8614bf45fea09faab)
-(2026-10-09). tmux-popup-control tracks tmux HEAD; older releases of tmux
-are not supported.
+[`f1cad95e`](https://github.com/tmux/tmux/commit/f1cad95ed745eb6826e9562526b6800018235dbb)
+(2026-12-23). tmux-popup-control tracks tmux HEAD; older releases of tmux
+are not supported. The OSC 7501 program status display needs a tmux with
+OSC 7501 support, which is not in tmux yet (it is developed on the
+[`feat/osc-7501-program-status`](https://github.com/atomicstack/tmux/tree/feat/osc-7501-program-status)
+branch); without it those labels are simply absent.
 
 A terminal UI for managing tmux sessions, windows, panes, and plugins from
 inside a modal tmux floating pane (`new-pane -O`). Built with [Bubble
@@ -235,7 +238,9 @@ list plus the env vars and tmux options that override each default.
   popup pane's title (tmux draws it in the pane border) rather than a header row
 - Side-by-side preview panel with ANSI rendering and mouse-wheel scrolling
   (wheel over the panel scrolls it; wheel over the list moves the cursor)
-- Menu data follows tmux state live: the popup reacts to control-mode notifications and polls only as a safety net
+- Menu data follows tmux state live: the popup reacts to control-mode
+  notifications and polls only as a safety net; an open list keeps the cursor
+  on the same item as entries come and go
 - Multi-select with Tab for bulk operations
 - Command prompt help line with tmux command summaries under the input field
 - Command completion popup with ghost hints, aligned flag/parameter
@@ -490,14 +495,20 @@ main.go                   CLI entry point, config, signal handling, plugin subco
 internal/config/          CLI flags + env vars → Config struct
 internal/app/             wires backend + UI model, runs tea.Program
 internal/backend/         keeps tmux state fresh from control-mode change hints, with a safety poll
-internal/state/           thread-safe in-memory stores (sessions, windows, panes)
+internal/state/           thread-safe in-memory stores (sessions, windows, panes), fed by typed backend events
 internal/tmux/            tmux operations via gotmuxcc control-mode + exec fallback
-internal/menu/            menu tree definitions, loaders, action handlers
+internal/menu/            the menu node table, loaders, action handlers
 internal/cmdparse/        tmux command synopsis parsing, completion analysis, and value resolution
 internal/cmdhelp/         checked-in tmux command summaries and flag/parameter help data
 internal/resurrect/       save/restore orchestration, storage, pane archives
 internal/ui/              Bubble Tea model, split across focused files
 internal/ui/state/        per-level items, cursor, filter, selection, viewport
+internal/ui/form/         text-input forms (rename, new session, save-as, pane capture)
+internal/extract/         extrakto-style token extraction from captured pane text
+internal/contentsearch/   substring search over captured pane text (find by content)
+internal/clipboard/       system clipboard copy
+internal/tmuxopts/        embedded tmux option / command catalog
+internal/shquote/         shell-safe quoting and field splitting
 internal/format/table/    columnar table formatting with alignment
 internal/plugin/          plugin management (discover, install, update, uninstall, source)
 internal/theme/           lipgloss styles
