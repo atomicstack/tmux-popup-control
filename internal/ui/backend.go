@@ -133,13 +133,15 @@ func (m *Model) applyBackendEvent(evt backend.Event) tea.Cmd {
 		return nil
 	}
 
-	res := m.dispatcher.Handle(evt)
+	if !m.stores.Apply(evt) {
+		return nil
+	}
 	ctx := m.menuContext()
 	var previewCmd tea.Cmd
 
 	currentLvl := m.currentLevel()
 
-	if res.SessionsUpdated {
+	if evt.Kind == backend.KindSessions {
 		m.refreshLiveLevels(ctx, menu.LiveSessions)
 		m.rebuildPullTree()
 		if m.sessionForm != nil {
@@ -153,7 +155,7 @@ func (m *Model) applyBackendEvent(evt backend.Event) tea.Cmd {
 		}
 	}
 
-	if res.WindowsUpdated {
+	if evt.Kind == backend.KindWindows {
 		m.refreshSwapTargets(windowSwap)
 		m.refreshLiveLevels(ctx, menu.LiveWindows)
 		m.rebuildPullTree()
@@ -165,7 +167,7 @@ func (m *Model) applyBackendEvent(evt backend.Event) tea.Cmd {
 		}
 	}
 
-	if res.PanesUpdated {
+	if evt.Kind == backend.KindPanes {
 		m.refreshSwapTargets(paneSwap)
 		m.refreshLiveLevels(ctx, menu.LivePanes)
 		m.findInvalidate()
@@ -181,20 +183,18 @@ func (m *Model) applyBackendEvent(evt backend.Event) tea.Cmd {
 		}
 	}
 
-	// Refresh tree level if any data source changed.
-	if res.SessionsUpdated || res.WindowsUpdated || res.PanesUpdated {
-		m.refreshWindowMove()
-		if lvl := m.findLevelByID("session:tree"); lvl != nil {
-			m.treeSessions = ctx.Sessions
-			m.treeWindows = ctx.Windows
-			m.treePanes = ctx.Panes
-			if ts, ok := lvl.Data.(*menu.TreeState); ok && ts != nil {
-				m.rebuildTreeItems(lvl, ts)
-			}
+	// Every applied snapshot refreshes the trees built from all three.
+	m.refreshWindowMove()
+	if lvl := m.findLevelByID("session:tree"); lvl != nil {
+		m.treeSessions = ctx.Sessions
+		m.treeWindows = ctx.Windows
+		m.treePanes = ctx.Panes
+		if ts, ok := lvl.Data.(*menu.TreeState); ok && ts != nil {
+			m.rebuildTreeItems(lvl, ts)
 		}
-		if currentLvl != nil && currentLvl.Node != nil && currentLvl.Node.FilterCommand {
-			m.triggerCompletion()
-		}
+	}
+	if currentLvl != nil && currentLvl.Node != nil && currentLvl.Node.FilterCommand {
+		m.triggerCompletion()
 	}
 
 	// Execute any deferred leaf action once pane data has arrived.
@@ -202,7 +202,7 @@ func (m *Model) applyBackendEvent(evt backend.Event) tea.Cmd {
 	// pane:capture need CurrentPaneID, which is only populated after
 	// the pane poller's first result. Session or window events arriving
 	// first must not trigger the action prematurely.
-	if m.deferredAction != nil && res.PanesUpdated {
+	if m.deferredAction != nil && evt.Kind == backend.KindPanes {
 		node := m.deferredAction
 		m.deferredAction = nil
 		freshCtx := m.menuContext()

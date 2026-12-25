@@ -15,11 +15,11 @@ import (
 // the menu-owned builder, and keeps its node's multi-select setting.
 func TestBackendEventRefreshesTableDrivenLiveLevels(t *testing.T) {
 	events := map[menu.LiveSource]backend.Event{
-		menu.LiveSessions: {Kind: backend.KindSessions, Data: tmux.SessionSnapshot{
+		menu.LiveSessions: {Kind: backend.KindSessions, Sessions: tmux.SessionSnapshot{
 			Sessions: []tmux.Session{{Name: "main", Label: "main: 1 window"}, {Name: "work", Label: "work: 2 windows"}},
 			Current:  "main",
 		}},
-		menu.LiveWindows: {Kind: backend.KindWindows, Data: tmux.WindowSnapshot{
+		menu.LiveWindows: {Kind: backend.KindWindows, Windows: tmux.WindowSnapshot{
 			Windows: []tmux.Window{
 				{ID: "main:0", Session: "main", Name: "vim", Current: true},
 				{ID: "work:1", Session: "work", Name: "logs"},
@@ -27,7 +27,7 @@ func TestBackendEventRefreshesTableDrivenLiveLevels(t *testing.T) {
 			CurrentID:      "main:0",
 			CurrentSession: "main",
 		}},
-		menu.LivePanes: {Kind: backend.KindPanes, Data: tmux.PaneSnapshot{
+		menu.LivePanes: {Kind: backend.KindPanes, Panes: tmux.PaneSnapshot{
 			Panes: []tmux.Pane{
 				{ID: "main:0.0", PaneID: "%1", Session: "main", Current: true},
 				{ID: "work:1.0", PaneID: "%2", Session: "work"},

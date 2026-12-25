@@ -172,7 +172,7 @@ func TestSessionTreeRootMenuStartupSelectsCurrentPaneAfterBackendLoad(t *testing
 
 	h.Send(backendEventMsg{event: backend.Event{
 		Kind: backend.KindSessions,
-		Data: tmux.SessionSnapshot{
+		Sessions: tmux.SessionSnapshot{
 			Sessions: []tmux.Session{
 				{Name: "alpha", Label: "alpha", Current: true},
 			},
@@ -182,7 +182,7 @@ func TestSessionTreeRootMenuStartupSelectsCurrentPaneAfterBackendLoad(t *testing
 	}})
 	h.Send(backendEventMsg{event: backend.Event{
 		Kind: backend.KindWindows,
-		Data: tmux.WindowSnapshot{
+		Windows: tmux.WindowSnapshot{
 			Windows: []tmux.Window{
 				{ID: "alpha:0", Session: "alpha", Index: 0, Name: "bash", Label: "0: bash", Current: true},
 			},
@@ -194,7 +194,7 @@ func TestSessionTreeRootMenuStartupSelectsCurrentPaneAfterBackendLoad(t *testing
 	}})
 	h.Send(backendEventMsg{event: backend.Event{
 		Kind: backend.KindPanes,
-		Data: tmux.PaneSnapshot{
+		Panes: tmux.PaneSnapshot{
 			Panes: []tmux.Pane{
 				{ID: "%0", PaneID: "%0", Session: "alpha", WindowIdx: 0, Index: 0, Label: "0: sh"},
 				{ID: "%1", PaneID: "%1", Session: "alpha", WindowIdx: 0, Index: 1, Label: "1: vim", Current: true},

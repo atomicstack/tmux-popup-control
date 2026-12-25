@@ -26,7 +26,7 @@ func TestWindowSwapTargetLevelFollowsBackendUpdates(t *testing.T) {
 		for _, id := range ids {
 			snap.Windows = append(snap.Windows, tmux.Window{ID: id})
 		}
-		return backendEventMsg{event: backend.Event{Kind: backend.KindWindows, Data: snap}}
+		return backendEventMsg{event: backend.Event{Kind: backend.KindWindows, Windows: snap}}
 	}
 	m := NewModel(ModelConfig{})
 	m.Update(windows("s:0", "s:1"))
@@ -56,7 +56,7 @@ func TestPaneSwapTargetLevelFollowsBackendUpdates(t *testing.T) {
 		for _, id := range ids {
 			snap.Panes = append(snap.Panes, tmux.Pane{ID: id})
 		}
-		return backendEventMsg{event: backend.Event{Kind: backend.KindPanes, Data: snap}}
+		return backendEventMsg{event: backend.Event{Kind: backend.KindPanes, Panes: snap}}
 	}
 	m := NewModel(ModelConfig{})
 	m.Update(panes("s:0.0", "s:0.1"))

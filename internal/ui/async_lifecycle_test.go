@@ -35,7 +35,7 @@ func TestRenamePromptsRouteToDistinctForms(t *testing.T) {
 func TestFormKeepsBackendUpdatesAlive(t *testing.T) {
 	m := NewModel(ModelConfig{})
 	m.startSessionForm(menu.SessionPrompt{Action: "session:rename", Target: "original", Initial: "original"})
-	m.Update(backendEventMsg{event: backend.Event{Kind: backend.KindPanes, Data: tmux.PaneSnapshot{CurrentID: "review:0.0"}}})
+	m.Update(backendEventMsg{event: backend.Event{Kind: backend.KindPanes, Panes: tmux.PaneSnapshot{CurrentID: "review:0.0"}}})
 	if got := m.panes.CurrentID(); got != "review:0.0" {
 		t.Fatalf("backend event swallowed while form active: current pane=%q", got)
 	}
@@ -55,7 +55,7 @@ func TestPendingSwapSurvivesBackendPoll(t *testing.T) {
 		m := NewModel(ModelConfig{})
 		m.panes.SetEntries([]menu.PaneEntry{{ID: "review:0.0", Label: "first"}, {ID: "review:0.1", Label: "second"}})
 		m.startPaneSwap(menu.PaneSwapPrompt{First: menu.Item{ID: "review:0.0"}})
-		m.Update(backendEventMsg{event: backend.Event{Kind: backend.KindPanes, Data: tmux.PaneSnapshot{Panes: []tmux.Pane{{ID: "review:0.0"}, {ID: "review:0.1"}}}}})
+		m.Update(backendEventMsg{event: backend.Event{Kind: backend.KindPanes, Panes: tmux.PaneSnapshot{Panes: []tmux.Pane{{ID: "review:0.0"}, {ID: "review:0.1"}}}}})
 		_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 		if cmd == nil {
 			t.Fatalf("unchanged pane poll erased swap selection; enter does nothing, info=%q", m.infoMsg)
@@ -65,7 +65,7 @@ func TestPendingSwapSurvivesBackendPoll(t *testing.T) {
 		m := NewModel(ModelConfig{})
 		m.windows.SetEntries([]menu.WindowEntry{{ID: "review:0", Label: "first"}, {ID: "review:1", Label: "second"}})
 		m.startWindowSwap(menu.WindowSwapPrompt{First: menu.Item{ID: "review:0"}})
-		m.Update(backendEventMsg{event: backend.Event{Kind: backend.KindWindows, Data: tmux.WindowSnapshot{Windows: []tmux.Window{{ID: "review:0"}, {ID: "review:1"}}}}})
+		m.Update(backendEventMsg{event: backend.Event{Kind: backend.KindWindows, Windows: tmux.WindowSnapshot{Windows: []tmux.Window{{ID: "review:0"}, {ID: "review:1"}}}}})
 		_, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 		if cmd == nil {
 			t.Fatalf("unchanged window poll erased swap selection; enter does nothing, info=%q", m.infoMsg)

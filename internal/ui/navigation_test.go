@@ -115,7 +115,7 @@ func TestRootMenuLeafActionDeferredUntilPaneData(t *testing.T) {
 		Sessions: []tmux.Session{{Name: "main", Label: "main: 1 window"}},
 		Current:  "main",
 	}
-	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindSessions, Data: sessSnap}})
+	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindSessions, Sessions: sessSnap}})
 	if h.Model().deferredAction == nil {
 		t.Fatal("deferredAction should still be pending after session event")
 	}
@@ -129,7 +129,7 @@ func TestRootMenuLeafActionDeferredUntilPaneData(t *testing.T) {
 		CurrentID:      "main:0",
 		CurrentSession: "main",
 	}
-	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindWindows, Data: winSnap}})
+	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindWindows, Windows: winSnap}})
 	if h.Model().deferredAction == nil {
 		t.Fatal("deferredAction should still be pending after window event")
 	}
@@ -143,7 +143,7 @@ func TestRootMenuLeafActionDeferredUntilPaneData(t *testing.T) {
 		CurrentLabel:   "s:0.0: test",
 		IncludeCurrent: true,
 	}
-	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindPanes, Data: paneSnap}})
+	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindPanes, Panes: paneSnap}})
 
 	if h.Model().deferredAction != nil {
 		t.Fatal("deferredAction should be nil after pane event")
@@ -170,7 +170,7 @@ func TestEscapeFromDirectCaptureFormQuits(t *testing.T) {
 		CurrentLabel:   "s:0.0: test",
 		IncludeCurrent: true,
 	}
-	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindPanes, Data: paneSnap}})
+	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindPanes, Panes: paneSnap}})
 	if h.Model().mode != ModePaneCaptureForm {
 		t.Fatalf("mode = %v, want ModePaneCaptureForm", h.Model().mode)
 	}
@@ -298,7 +298,7 @@ func TestDeferredSessionRenameFiresOnSessionsUpdated(t *testing.T) {
 		},
 		Current: "main",
 	}
-	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindSessions, Data: sessSnap}})
+	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindSessions, Sessions: sessSnap}})
 
 	if h.Model().deferredRename != nil {
 		t.Fatal("expected deferredRename cleared after SessionsUpdated")
@@ -331,7 +331,7 @@ func TestDeferredWindowRenameFiresOnWindowsUpdated(t *testing.T) {
 		Sessions: []tmux.Session{{Name: "main", Label: "main: 1 window"}},
 		Current:  "main",
 	}
-	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindSessions, Data: sessSnap}})
+	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindSessions, Sessions: sessSnap}})
 	if h.Model().deferredRename == nil {
 		t.Fatal("deferredRename should still be pending after session event")
 	}
@@ -345,7 +345,7 @@ func TestDeferredWindowRenameFiresOnWindowsUpdated(t *testing.T) {
 		CurrentID:      "main:0",
 		CurrentSession: "main",
 	}
-	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindWindows, Data: winSnap}})
+	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindWindows, Windows: winSnap}})
 
 	if h.Model().deferredRename != nil {
 		t.Fatal("expected deferredRename cleared after WindowsUpdated")
@@ -374,7 +374,7 @@ func TestDeferredWindowRenameResolvesWindowName(t *testing.T) {
 		Sessions: []tmux.Session{{Name: "main", Label: "main: 1 window"}},
 		Current:  "main",
 	}
-	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindSessions, Data: sessSnap}})
+	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindSessions, Sessions: sessSnap}})
 
 	// Provide windows with a name for main:0.
 	winSnap := tmux.WindowSnapshot{
@@ -384,7 +384,7 @@ func TestDeferredWindowRenameResolvesWindowName(t *testing.T) {
 		CurrentID:      "main:0",
 		CurrentSession: "main",
 	}
-	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindWindows, Data: winSnap}})
+	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindWindows, Windows: winSnap}})
 
 	if h.Model().windowForm == nil {
 		t.Fatal("expected windowForm to be set")
@@ -405,7 +405,7 @@ func TestDeferredSessionRenameEscapeQuits(t *testing.T) {
 		Sessions: []tmux.Session{{Name: "main", Label: "main: 1 window"}},
 		Current:  "main",
 	}
-	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindSessions, Data: sessSnap}})
+	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindSessions, Sessions: sessSnap}})
 	if h.Model().mode != ModeSessionForm {
 		t.Fatalf("mode = %v, want ModeSessionForm", h.Model().mode)
 	}
@@ -431,7 +431,7 @@ func TestDeferredWindowRenameEscapeQuits(t *testing.T) {
 		Sessions: []tmux.Session{{Name: "main", Label: "main: 1 window"}},
 		Current:  "main",
 	}
-	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindSessions, Data: sessSnap}})
+	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindSessions, Sessions: sessSnap}})
 
 	winSnap := tmux.WindowSnapshot{
 		Windows: []tmux.Window{
@@ -440,7 +440,7 @@ func TestDeferredWindowRenameEscapeQuits(t *testing.T) {
 		CurrentID:      "main:0",
 		CurrentSession: "main",
 	}
-	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindWindows, Data: winSnap}})
+	h.Send(backendEventMsg{event: backend.Event{Kind: backend.KindWindows, Windows: winSnap}})
 	if h.Model().mode != ModeWindowForm {
 		t.Fatalf("mode = %v, want ModeWindowForm", h.Model().mode)
 	}

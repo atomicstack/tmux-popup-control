@@ -27,8 +27,26 @@ var allKinds = []Kind{KindSessions, KindWindows, KindPanes}
 // Event conveys updated data or an error from a backend fetch.
 type Event struct {
 	Kind Kind
-	Data any
-	Err  error
+	// Exactly one of the snapshots is set, the one Kind names; none when
+	// Err reports a failed fetch.
+	Sessions tmux.SessionSnapshot
+	Windows  tmux.WindowSnapshot
+	Panes    tmux.PaneSnapshot
+	Err      error
+}
+
+// newEvent wraps what a fetcher returned in the event for its kind.
+func newEvent(kind Kind, data any, err error) Event {
+	evt := Event{Kind: kind, Err: err}
+	switch snapshot := data.(type) {
+	case tmux.SessionSnapshot:
+		evt.Sessions = snapshot
+	case tmux.WindowSnapshot:
+		evt.Windows = snapshot
+	case tmux.PaneSnapshot:
+		evt.Panes = snapshot
+	}
+	return evt
 }
 
 const (
@@ -292,7 +310,7 @@ func (w *Watcher) fetchAndEmit(kind Kind) bool {
 	select {
 	case <-w.ctx.Done():
 		return false
-	case w.events <- Event{Kind: kind, Data: data, Err: err}:
+	case w.events <- newEvent(kind, data, err):
 		return true
 	}
 }

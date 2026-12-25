@@ -91,8 +91,7 @@ main.go                   → config loading, signal handling, app.Run(), subcom
 internal/config/          → CLI flags + env vars → Config struct
 internal/app/             → wires backend.Watcher + ui.Model, runs tea.Program
 internal/backend/         → Watcher: one refresh loop driven by control-mode change hints (tmux.WatchChanges), coalesced, with a safety poll; plain 1.5s polling when hints are unavailable
-internal/data/dispatcher/ → converts backend.Events into state store updates
-internal/state/           → SessionStore, WindowStore, PaneStore (in-memory, thread-safe)
+internal/state/           → SessionStore, WindowStore, PaneStore (in-memory, thread-safe); Stores.Apply turns a typed backend.Event into store updates
 internal/tmux/            → gotmuxcc control-mode client (primary) + exec fallback
 internal/menu/            → menu tree definitions, loaders, action handlers, refs.go (display id → tmux id)
 internal/ui/              → Bubble Tea Model; split across focused files

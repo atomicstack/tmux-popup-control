@@ -17,7 +17,7 @@
 //   - Menu level state lives in internal/ui/state.Level, which tracks items,
 //     filtering, selection, and viewport calculations.
 //   - Session, window, and pane stores are provided by internal/state and kept
-//     in sync by the dispatcher so menu loaders always see current tmux data.
+//     in sync by state.Stores.Apply so menu loaders always see current tmux data.
 //   - Command execution is handled through the internal/ui/command package,
 //     letting actions run asynchronously via the central command bus.
 //

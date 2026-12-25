@@ -13,7 +13,6 @@ import (
 	"github.com/atomicstack/tmux-popup-control/internal/backend"
 	"github.com/atomicstack/tmux-popup-control/internal/cmdhelp"
 	"github.com/atomicstack/tmux-popup-control/internal/cmdparse"
-	"github.com/atomicstack/tmux-popup-control/internal/data/dispatcher"
 	"github.com/atomicstack/tmux-popup-control/internal/extract"
 	"github.com/atomicstack/tmux-popup-control/internal/logging"
 	"github.com/atomicstack/tmux-popup-control/internal/menu"
@@ -150,7 +149,7 @@ type Model struct {
 	sessions           *state.SessionStore
 	windows            *state.WindowStore
 	panes              *state.PaneStore
-	dispatcher         *dispatcher.Dispatcher
+	stores             state.Stores
 	preview            map[string]*previewData
 	previewSeq         int
 	treeSessions       []menu.SessionEntry
@@ -238,7 +237,7 @@ func NewModel(cfg ModelConfig) *Model {
 		sessions:      sessions,
 		windows:       windows,
 		panes:         panes,
-		dispatcher:    dispatcher.New(sessions, windows, panes),
+		stores:        state.Stores{Sessions: sessions, Windows: windows, Panes: panes},
 		preview:       make(map[string]*previewData),
 		commandHelp:   cmdhelp.Commands(),
 	}

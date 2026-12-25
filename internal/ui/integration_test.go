@@ -36,7 +36,7 @@ func TestWindowSwitchPaginationRespectsViewport(t *testing.T) {
 		CurrentSession: "s:1",
 		IncludeCurrent: true,
 	}
-	harness.Send(backendEventMsg{event: backend.Event{Kind: backend.KindWindows, Data: snapshot}})
+	harness.Send(backendEventMsg{event: backend.Event{Kind: backend.KindWindows, Windows: snapshot}})
 
 	// Navigate into the window menu from the root menu.
 	root := harness.Model().stack[0]

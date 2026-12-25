@@ -453,7 +453,7 @@ func TestCompletionSelectionPersistsAcrossBackendRefresh(t *testing.T) {
 
 	h.Send(backendEventMsg{event: backend.Event{
 		Kind: backend.KindSessions,
-		Data: tmux.SessionSnapshot{
+		Sessions: tmux.SessionSnapshot{
 			Sessions: []tmux.Session{
 				{Name: "main"},
 				{Name: "work"},
@@ -488,7 +488,7 @@ func TestCompletionDismissedByEscapeStaysDismissedUntilInputChanges(t *testing.T
 
 	h.Send(backendEventMsg{event: backend.Event{
 		Kind: backend.KindSessions,
-		Data: tmux.SessionSnapshot{
+		Sessions: tmux.SessionSnapshot{
 			Sessions: []tmux.Session{
 				{Name: "main"},
 				{Name: "work"},
@@ -539,7 +539,7 @@ func TestCompletionDismissedByTabStaysDismissedUntilInputChanges(t *testing.T) {
 
 	h.Send(backendEventMsg{event: backend.Event{
 		Kind: backend.KindSessions,
-		Data: tmux.SessionSnapshot{
+		Sessions: tmux.SessionSnapshot{
 			Sessions: []tmux.Session{
 				{Name: "main"},
 				{Name: "work"},
