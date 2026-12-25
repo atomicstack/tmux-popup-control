@@ -46,11 +46,13 @@ type Session struct {
 
 // Window represents one tmux window in the save file.
 type Window struct {
-	Index           int    `json:"index"`
-	Name            string `json:"name"`
-	Layout          string `json:"layout"`
-	Active          bool   `json:"active"`
-	Alternate       bool   `json:"alternate"`
+	Index     int    `json:"index"`
+	Name      string `json:"name"`
+	Layout    string `json:"layout"`
+	Active    bool   `json:"active"`
+	Alternate bool   `json:"alternate"`
+	// AutomaticRename is kept for the file format; saves always write
+	// false and restore does not read it.
 	AutomaticRename bool   `json:"automatic_rename"`
 	Panes           []Pane `json:"panes"`
 }
@@ -70,12 +72,26 @@ type Pane struct {
 	Floating bool `json:"floating,omitempty"`
 }
 
+// ProgressKind says what a progress line is about, so the UI can colour it.
+type ProgressKind string
+
+const (
+	ProgressInfo    ProgressKind = "info"
+	ProgressError   ProgressKind = "error"
+	ProgressSession ProgressKind = "session"
+	ProgressWindow  ProgressKind = "window"
+	ProgressPane    ProgressKind = "pane"
+	// ProgressSuccess marks a step that finished a whole operation; the UI
+	// shows it with a tick.
+	ProgressSuccess ProgressKind = "success"
+)
+
 // ProgressEvent is sent on the channel during save/restore.
 type ProgressEvent struct {
 	Step    int
 	Total   int
 	Message string
-	Kind    string // "session", "window", "pane", "info", "error"
+	Kind    ProgressKind
 	ID      string // entity name/ID for UI colouring
 	Done    bool
 	Err     error

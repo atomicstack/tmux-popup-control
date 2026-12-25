@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+
+	"github.com/atomicstack/tmux-popup-control/internal/resurrect"
 )
 
 // resurrectView renders the progress UI for a save or restore operation.
@@ -91,16 +93,18 @@ func resurrectFailureLines(operation string, err error, width int) []string {
 // desaturated variants of the same hue.
 func styledResurrectLine(e logEntry) string {
 	switch e.kind {
-	case "error":
+	case resurrect.ProgressSuccess:
+		return e.message + " " + lipgloss.NewStyle().Foreground(lipgloss.Color("#00c853")).Render("✓")
+	case resurrect.ProgressError:
 		if styles.Error != nil {
 			return styles.Error.Render(e.message)
 		}
 		return e.message
-	case "session":
+	case resurrect.ProgressSession:
 		return lipgloss.NewStyle().Foreground(lipgloss.Color("#0087ff")).Render(e.message)
-	case "window":
+	case resurrect.ProgressWindow:
 		return lipgloss.NewStyle().Foreground(lipgloss.Color("#3d8fe0")).Render(e.message)
-	case "pane":
+	case resurrect.ProgressPane:
 		return lipgloss.NewStyle().Foreground(lipgloss.Color("#5c9bd5")).Render(e.message)
 	default:
 		// "info" and anything else — no special colouring

@@ -11,8 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"charm.land/lipgloss/v2"
-
 	"github.com/atomicstack/tmux-popup-control/internal/shquote"
 	"github.com/atomicstack/tmux-popup-control/internal/tmux"
 )
@@ -71,8 +69,8 @@ const replayWaitTimeout = 30 * time.Second
 const restoreMarkerKey = "@tmux-popup-control-session-restored"
 
 // sessionRestored reports whether a restore already populated the session.
-func sessionRestored(socketPath, session string) (bool, error) {
-	names, err := restoreDeps.SessionOptionNames(socketPath, session)
+func (r *restoreRun) sessionRestored(session string) (bool, error) {
+	names, err := r.deps.SessionOptionNames(r.cfg.SocketPath, session)
 	if err != nil {
 		return false, err
 	}
@@ -105,101 +103,6 @@ func dropSavedPopups(sf *SaveFile) {
 	}
 }
 
-// with* helpers replace the package-level vars for the duration of a test and
-// return a restore function.
-
-func withCreateSessionFn(fn func(tmux.SessionSpec) error) func() {
-	orig := restoreDeps.CreateSession
-	// A stub has no server to hand out a session id, so the run falls back
-	// to targeting the session by name.
-	restoreDeps.CreateSession = func(spec tmux.SessionSpec) (string, error) { return "", fn(spec) }
-	return func() { restoreDeps.CreateSession = orig }
-}
-
-func withCreateWindowFn(fn func(tmux.WindowSpec) error) func() {
-	orig := restoreDeps.CreateWindow
-	restoreDeps.CreateWindow = fn
-	return func() { restoreDeps.CreateWindow = orig }
-}
-
-func withRenameWindowFn(fn func(string, string, string) error) func() {
-	orig := restoreDeps.RenameWindow
-	restoreDeps.RenameWindow = fn
-	return func() { restoreDeps.RenameWindow = orig }
-}
-
-func withSplitPaneFn(fn func(tmux.PaneSpec) error) func() {
-	orig := restoreDeps.SplitPane
-	restoreDeps.SplitPane = fn
-	return func() { restoreDeps.SplitPane = orig }
-}
-
-func withSelectLayoutTargetFn(fn func(string, string, string) error) func() {
-	orig := restoreDeps.SelectLayoutTarget
-	restoreDeps.SelectLayoutTarget = fn
-	return func() { restoreDeps.SelectLayoutTarget = orig }
-}
-
-func withRespawnPaneFn(fn func(tmux.PaneSpec) error) func() {
-	orig := restoreDeps.RespawnPane
-	restoreDeps.RespawnPane = fn
-	return func() { restoreDeps.RespawnPane = orig }
-}
-
-func withWaitForFn(fn func(ctx context.Context, socketPath, channel string) error) func() {
-	orig := restoreDeps.WaitFor
-	restoreDeps.WaitFor = fn
-	return func() { restoreDeps.WaitFor = orig }
-}
-
-func withSelectPaneFn(fn func(string, string) error) func() {
-	orig := restoreDeps.SelectPane
-	restoreDeps.SelectPane = fn
-	return func() { restoreDeps.SelectPane = orig }
-}
-
-func withSelectWindowFn(fn func(string, string) error) func() {
-	orig := restoreDeps.SelectWindow
-	restoreDeps.SelectWindow = fn
-	return func() { restoreDeps.SelectWindow = orig }
-}
-
-func withSwitchClientFn(fn func(string, string, string) error) func() {
-	orig := restoreDeps.SwitchClient
-	restoreDeps.SwitchClient = fn
-	return func() { restoreDeps.SwitchClient = orig }
-}
-
-func withExistingSessionsFn(fn func(string) (tmux.SessionSnapshot, error)) func() {
-	orig := restoreDeps.ExistingSessions
-	restoreDeps.ExistingSessions = fn
-	return func() { restoreDeps.ExistingSessions = orig }
-}
-
-func withDefaultCommandFn(fn func(string) string) func() {
-	orig := restoreDeps.DefaultCommand
-	restoreDeps.DefaultCommand = fn
-	return func() { restoreDeps.DefaultCommand = orig }
-}
-
-func withExistingWindowIndicesFn(fn func(string, string) (map[int]bool, error)) func() {
-	orig := restoreDeps.ExistingWindowIndices
-	restoreDeps.ExistingWindowIndices = fn
-	return func() { restoreDeps.ExistingWindowIndices = orig }
-}
-
-func withSessionOptionNamesFn(fn func(string, string) ([]string, error)) func() {
-	orig := restoreDeps.SessionOptionNames
-	restoreDeps.SessionOptionNames = fn
-	return func() { restoreDeps.SessionOptionNames = orig }
-}
-
-func withSetSessionOptionFn(fn func(string, string, string, string) error) func() {
-	orig := restoreDeps.SetSessionOption
-	restoreDeps.SetSessionOption = fn
-	return func() { restoreDeps.SetSessionOption = orig }
-}
-
 // Restore orchestrates a full session restore and emits ProgressEvents on the
 // returned channel. The channel is closed after a Done event is sent.
 // The provided context cancels the background goroutine if the consumer stops
@@ -210,13 +113,11 @@ func Restore(ctx context.Context, cfg Config, file string) <-chan ProgressEvent 
 	go func() {
 		defer close(ch)
 		if err := runRestore(ctx, cfg, file, ch); err != nil {
-			sendProgress(ctx, ch, ProgressEvent{Kind: "error", Done: true, Err: err})
+			sendProgress(ctx, ch, ProgressEvent{Kind: ProgressError, Done: true, Err: err})
 		}
 	}()
 	return ch
 }
-
-var greenCheck = lipgloss.NewStyle().Foreground(lipgloss.Color("#00c853")).Render("✓")
 
 // paneStartupCommand builds the startup command for a pane that has saved
 // content. The command prints the saved scrollback then execs into the shell.
@@ -260,6 +161,8 @@ type restoreRun struct {
 	// address a window: every command targets the id instead.
 	targets       map[string]string
 	pendingReplay map[string]bool
+	// deps is the tmux surface this run uses, taken once when it starts.
+	deps          RestoreDeps
 	ctx           context.Context
 	cfg           Config
 	ch            chan<- ProgressEvent
@@ -281,7 +184,7 @@ func (r *restoreRun) awaitPendingReplays() {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.ctx), replayWaitTimeout)
 	defer cancel()
 	for channel := range r.pendingReplay {
-		_ = restoreDeps.WaitFor(ctx, r.cfg.SocketPath, channel)
+		_ = r.deps.WaitFor(ctx, r.cfg.SocketPath, channel)
 		delete(r.pendingReplay, channel)
 	}
 }
@@ -317,7 +220,8 @@ func runRestore(ctx context.Context, cfg Config, file string, ch chan<- Progress
 	}
 	dropSavedPopups(sf)
 
-	contentDir, lookupPaneCmd, err := preparePaneContent(cfg, file)
+	deps := restoreDeps
+	contentDir, lookupPaneCmd, err := preparePaneContent(cfg, file, deps.DefaultCommand)
 	if err != nil {
 		return err
 	}
@@ -327,7 +231,7 @@ func runRestore(ctx context.Context, cfg Config, file string, ch chan<- Progress
 	}
 
 	// fetch existing sessions to detect conflicts
-	existingSnap, err := restoreDeps.ExistingSessions(cfg.SocketPath)
+	existingSnap, err := deps.ExistingSessions(cfg.SocketPath)
 	if err != nil {
 		return fmt.Errorf("fetching existing sessions: %w", err)
 	}
@@ -343,6 +247,7 @@ func runRestore(ctx context.Context, cfg Config, file string, ch chan<- Progress
 	run := &restoreRun{
 		pendingReplay: make(map[string]bool),
 		targets:       targets,
+		deps:          deps,
 		ctx:           ctx,
 		cfg:           cfg,
 		ch:            ch,
@@ -357,7 +262,7 @@ func runRestore(ctx context.Context, cfg Config, file string, ch chan<- Progress
 	if !run.emit(ProgressEvent{
 		Step:    0,
 		Message: fmt.Sprintf("restoring %d session(s) from %s", len(sf.Sessions), file),
-		Kind:    "info",
+		Kind:    ProgressInfo,
 	}) {
 		return ctx.Err()
 	}
@@ -386,8 +291,8 @@ func runRestore(ctx context.Context, cfg Config, file string, ch chan<- Progress
 	// done
 	run.emit(ProgressEvent{
 		Step:    run.total,
-		Message: fmt.Sprintf("restored %d session(s) %s", len(sf.Sessions), greenCheck),
-		Kind:    "info",
+		Message: fmt.Sprintf("restored %d session(s)", len(sf.Sessions)),
+		Kind:    ProgressSuccess,
 		Done:    true,
 	})
 	return nil
@@ -397,7 +302,7 @@ func runRestore(ctx context.Context, cfg Config, file string, ch chan<- Progress
 // temp dir and returns that dir plus a lookup closure that yields the startup
 // command for a pane with saved content (empty string when there is none).
 // The returned contentDir is "" when no archive exists.
-func preparePaneContent(cfg Config, file string) (string, func(string, int, int) string, error) {
+func preparePaneContent(cfg Config, file string, defaultCommand func(socketPath string) string) (string, func(string, int, int) string, error) {
 	archivePath := paneArchivePath(file)
 	if _, err := os.Stat(archivePath); err != nil {
 		// no archive: lookup always returns empty.
@@ -413,7 +318,7 @@ func preparePaneContent(cfg Config, file string) (string, func(string, int, int)
 		return "", nil, fmt.Errorf("extracting pane archive: %w", err)
 	}
 
-	defaultCmd := restoreDeps.DefaultCommand(cfg.SocketPath)
+	defaultCmd := defaultCommand(cfg.SocketPath)
 	tmuxCmd := tmuxCommandPath()
 
 	lookup := func(sessName string, winIdx, paneIdx int) string {
@@ -470,7 +375,7 @@ func (r *restoreRun) createOrMergeSession(sess Session, merge bool) (map[int]int
 		if !r.emit(ProgressEvent{
 			Step:    r.step,
 			Message: fmt.Sprintf("restoring session %s...", sess.Name),
-			Kind:    "session",
+			Kind:    ProgressSession,
 			ID:      sess.Name,
 		}) {
 			return nil, false, r.ctx.Err()
@@ -484,7 +389,7 @@ func (r *restoreRun) createOrMergeSession(sess Session, merge bool) (map[int]int
 		if len(sess.Windows) > 0 {
 			firstWindowIndex = &sess.Windows[0].Index
 		}
-		sessionID, err := restoreDeps.CreateSession(tmux.SessionSpec{
+		sessionID, err := r.deps.CreateSession(tmux.SessionSpec{
 			FirstWindowIndex: firstWindowIndex,
 			SocketPath:       r.cfg.SocketPath,
 			Name:             sess.Name,
@@ -505,7 +410,7 @@ func (r *restoreRun) createOrMergeSession(sess Session, merge bool) (map[int]int
 			paneCmd := r.lookupPaneCmd(sess.Name, sess.Windows[0].Index, p0.Index)
 			if p0.WorkingDir != "" || paneCmd != "" {
 				paneTarget := fmt.Sprintf("%s:%d", sess.Name, sess.Windows[0].Index)
-				if err := restoreDeps.RespawnPane(tmux.PaneSpec{
+				if err := r.deps.RespawnPane(tmux.PaneSpec{
 					SocketPath: r.cfg.SocketPath,
 					Target:     r.windowTarget(sess.Name, sess.Windows[0].Index),
 					Dir:        p0.WorkingDir,
@@ -525,7 +430,7 @@ func (r *restoreRun) createOrMergeSession(sess Session, merge bool) (map[int]int
 	}
 
 	// merge path: idempotency — skip a session an earlier restore populated.
-	restored, err := sessionRestored(r.cfg.SocketPath, r.sessionTarget(sess.Name))
+	restored, err := r.sessionRestored(r.sessionTarget(sess.Name))
 	if err != nil {
 		return nil, false, fmt.Errorf("checking restore marker for session %s: %w", sess.Name, err)
 	}
@@ -534,7 +439,7 @@ func (r *restoreRun) createOrMergeSession(sess Session, merge bool) (map[int]int
 		if !r.emit(ProgressEvent{
 			Step:    r.step,
 			Message: fmt.Sprintf("skipping session %s (already restored)", sess.Name),
-			Kind:    "info",
+			Kind:    ProgressInfo,
 			ID:      sess.Name,
 		}) {
 			return nil, true, r.ctx.Err()
@@ -542,7 +447,7 @@ func (r *restoreRun) createOrMergeSession(sess Session, merge bool) (map[int]int
 		return nil, true, nil
 	}
 
-	existingIndices, err := restoreDeps.ExistingWindowIndices(r.cfg.SocketPath, r.sessionTarget(sess.Name))
+	existingIndices, err := r.deps.ExistingWindowIndices(r.cfg.SocketPath, r.sessionTarget(sess.Name))
 	if err != nil {
 		return nil, false, fmt.Errorf("listing windows for session %s: %w", sess.Name, err)
 	}
@@ -562,7 +467,7 @@ func (r *restoreRun) createOrMergeSession(sess Session, merge bool) (map[int]int
 	if !r.emit(ProgressEvent{
 		Step:    r.step,
 		Message: fmt.Sprintf("merging into session %s...", sess.Name),
-		Kind:    "session",
+		Kind:    ProgressSession,
 		ID:      sess.Name,
 	}) {
 		return nil, false, r.ctx.Err()
@@ -585,7 +490,7 @@ func (r *restoreRun) restoreWindows(sess Session, indexMap map[int]int, merge bo
 				replayWaitChannels = append(replayWaitChannels, paneReplayWaitChannel(sess.Name, win.Index, win.Panes[0].Index))
 			}
 			// first window of a new session is auto-created; rename it
-			if err := restoreDeps.RenameWindow(r.cfg.SocketPath, r.windowTarget(sess.Name, targetIdx), win.Name); err != nil {
+			if err := r.deps.RenameWindow(r.cfg.SocketPath, r.windowTarget(sess.Name, targetIdx), win.Name); err != nil {
 				return nil, fmt.Errorf("renaming window %s: %w", winTarget, err)
 			}
 		} else {
@@ -598,7 +503,7 @@ func (r *restoreRun) restoreWindows(sess Session, indexMap map[int]int, merge bo
 					replayWaitChannels = append(replayWaitChannels, paneReplayWaitChannel(sess.Name, win.Index, win.Panes[0].Index))
 				}
 			}
-			if err := restoreDeps.CreateWindow(tmux.WindowSpec{
+			if err := r.deps.CreateWindow(tmux.WindowSpec{
 				SocketPath: r.cfg.SocketPath,
 				Session:    r.sessionTarget(sess.Name),
 				Index:      targetIdx,
@@ -618,7 +523,7 @@ func (r *restoreRun) restoreWindows(sess Session, indexMap map[int]int, merge bo
 		if !r.emit(ProgressEvent{
 			Step:    r.step,
 			Message: fmt.Sprintf("restoring windows for session %s: %s", sess.Name, strings.Join(winIDs, " ")),
-			Kind:    "window",
+			Kind:    ProgressWindow,
 		}) {
 			return nil, r.ctx.Err()
 		}
@@ -642,7 +547,7 @@ func (r *restoreRun) splitPanes(sess Session, indexMap map[int]int) ([]string, e
 			if paneCmd != "" {
 				replayWaitChannels = append(replayWaitChannels, paneReplayWaitChannel(sess.Name, win.Index, pane.Index))
 			}
-			if err := restoreDeps.SplitPane(tmux.PaneSpec{
+			if err := r.deps.SplitPane(tmux.PaneSpec{
 				SocketPath: r.cfg.SocketPath,
 				Target:     r.windowTarget(sess.Name, targetIdx),
 				Append:     true,
@@ -662,7 +567,7 @@ func (r *restoreRun) splitPanes(sess Session, indexMap map[int]int) ([]string, e
 		if !r.emit(ProgressEvent{
 			Step:    r.step,
 			Message: fmt.Sprintf("splitting panes for session %s: %s", sess.Name, strings.Join(paneIDs, " ")),
-			Kind:    "pane",
+			Kind:    ProgressPane,
 		}) {
 			return nil, r.ctx.Err()
 		}
@@ -678,7 +583,7 @@ func (r *restoreRun) finalizeSession(sess Session, indexMap map[int]int, replayW
 		targetIdx := indexMap[win.Index]
 		winTarget := fmt.Sprintf("%s:%d", sess.Name, targetIdx)
 		r.step++
-		if err := restoreDeps.SelectLayoutTarget(r.cfg.SocketPath, r.windowTarget(sess.Name, targetIdx), selectableLayout(win.Layout)); err != nil {
+		if err := r.deps.SelectLayoutTarget(r.cfg.SocketPath, r.windowTarget(sess.Name, targetIdx), selectableLayout(win.Layout)); err != nil {
 			// The panes already exist; a layout tmux cannot apply (for
 			// example a v1 layout saved before floating panes were
 			// recorded, whose cell count no longer matches) should not
@@ -686,7 +591,7 @@ func (r *restoreRun) finalizeSession(sess Session, indexMap map[int]int, replayW
 			if !r.emit(ProgressEvent{
 				Step:    r.step,
 				Message: fmt.Sprintf("could not apply layout for %s, keeping the default arrangement: %v", winTarget, err),
-				Kind:    "error",
+				Kind:    ProgressError,
 				ID:      sess.Name,
 			}) {
 				return r.ctx.Err()
@@ -695,7 +600,7 @@ func (r *restoreRun) finalizeSession(sess Session, indexMap map[int]int, replayW
 	}
 
 	for _, channel := range replayWaitChannels {
-		err := restoreDeps.WaitFor(r.ctx, r.cfg.SocketPath, channel)
+		err := r.deps.WaitFor(r.ctx, r.cfg.SocketPath, channel)
 		if err == nil {
 			delete(r.pendingReplay, channel)
 			continue
@@ -717,7 +622,7 @@ func (r *restoreRun) finalizeSession(sess Session, indexMap map[int]int, replayW
 		if !r.emit(ProgressEvent{
 			Step:    r.step,
 			Message: message,
-			Kind:    "error",
+			Kind:    ProgressError,
 			ID:      sess.Name,
 		}) {
 			return r.ctx.Err()
@@ -735,7 +640,7 @@ func (r *restoreRun) finalizeSession(sess Session, indexMap map[int]int, replayW
 		}
 		paneTarget := fmt.Sprintf("%s:%d.%d", sess.Name, targetIdx, activePaneIdx)
 		r.step++
-		if err := restoreDeps.SelectPane(r.cfg.SocketPath, fmt.Sprintf("%s.%d", r.windowTarget(sess.Name, targetIdx), activePaneIdx)); err != nil {
+		if err := r.deps.SelectPane(r.cfg.SocketPath, fmt.Sprintf("%s.%d", r.windowTarget(sess.Name, targetIdx), activePaneIdx)); err != nil {
 			return fmt.Errorf("selecting active pane %s: %w", paneTarget, err)
 		}
 	}
@@ -752,20 +657,20 @@ func (r *restoreRun) finalizeSession(sess Session, indexMap map[int]int, replayW
 	}
 	activeWindowTarget := fmt.Sprintf("%s:%d", sess.Name, indexMap[activeWindowIdx])
 	r.step++
-	if err := restoreDeps.SelectWindow(r.cfg.SocketPath, r.windowTarget(sess.Name, indexMap[activeWindowIdx])); err != nil {
+	if err := r.deps.SelectWindow(r.cfg.SocketPath, r.windowTarget(sess.Name, indexMap[activeWindowIdx])); err != nil {
 		return fmt.Errorf("selecting active window %s: %w", activeWindowTarget, err)
 	}
 
 	if !r.emit(ProgressEvent{
 		Step:    r.step,
 		Message: fmt.Sprintf("finalizing session %s...", sess.Name),
-		Kind:    "info",
+		Kind:    ProgressInfo,
 	}) {
 		return r.ctx.Err()
 	}
 
 	// mark restored sessions so re-running the same restore is idempotent
-	if err := restoreDeps.SetSessionOption(r.cfg.SocketPath, r.sessionTarget(sess.Name), restoreMarkerKey, "1"); err != nil {
+	if err := r.deps.SetSessionOption(r.cfg.SocketPath, r.sessionTarget(sess.Name), restoreMarkerKey, "1"); err != nil {
 		return fmt.Errorf("setting restore marker for session %s: %w", sess.Name, err)
 	}
 	return nil
@@ -776,14 +681,14 @@ func (r *restoreRun) finalizeSession(sess Session, indexMap map[int]int, replayW
 func (r *restoreRun) switchClient(sf *SaveFile) error {
 	r.step++
 	if sf.ClientSession != "" {
-		if err := restoreDeps.SwitchClient(r.cfg.SocketPath, r.cfg.ClientID, r.sessionTarget(sf.ClientSession)); err != nil {
+		if err := r.deps.SwitchClient(r.cfg.SocketPath, r.cfg.ClientID, r.sessionTarget(sf.ClientSession)); err != nil {
 			return fmt.Errorf("switching client to session %s: %w", sf.ClientSession, err)
 		}
 	}
 	if !r.emit(ProgressEvent{
 		Step:    r.step,
-		Message: fmt.Sprintf("switched client to session %s %s", sf.ClientSession, greenCheck),
-		Kind:    "info",
+		Message: fmt.Sprintf("switched client to session %s", sf.ClientSession),
+		Kind:    ProgressSuccess,
 	}) {
 		return r.ctx.Err()
 	}

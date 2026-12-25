@@ -16,7 +16,6 @@ type SaveDeps struct {
 	FetchWindows        func(socket string) (tmux.WindowSnapshot, error)
 	FetchPanes          func(socket string) (tmux.PaneSnapshot, error)
 	CapturePaneContents func(socket, target string) (string, error)
-	QueryWindowOptions  func(socket string) (map[string]bool, error)
 	ClientInfo          func(socket, clientID string) (clientSession, clientLastSession string)
 	WritePaneArchive    func(path string, contents map[string]string) error
 }
@@ -26,56 +25,8 @@ var saveDeps = SaveDeps{
 	FetchWindows:        tmux.FetchWindows,
 	FetchPanes:          tmux.FetchPanes,
 	CapturePaneContents: tmux.CapturePaneContents,
-	QueryWindowOptions: func(string) (map[string]bool, error) {
-		return map[string]bool{}, nil
-	},
-	ClientInfo:       tmux.ClientSessionInfo,
-	WritePaneArchive: WritePaneArchive,
-}
-
-// with* helpers replace the package-level vars for the duration of a test and
-// return a restore function.
-
-func withFetchSessionsFn(fn func(string) (tmux.SessionSnapshot, error)) func() {
-	orig := saveDeps.FetchSessions
-	saveDeps.FetchSessions = fn
-	return func() { saveDeps.FetchSessions = orig }
-}
-
-func withFetchWindowsFn(fn func(string) (tmux.WindowSnapshot, error)) func() {
-	orig := saveDeps.FetchWindows
-	saveDeps.FetchWindows = fn
-	return func() { saveDeps.FetchWindows = orig }
-}
-
-func withFetchPanesFn(fn func(string) (tmux.PaneSnapshot, error)) func() {
-	orig := saveDeps.FetchPanes
-	saveDeps.FetchPanes = fn
-	return func() { saveDeps.FetchPanes = orig }
-}
-
-func withWritePaneArchiveFn(fn func(path string, contents map[string]string) error) func() {
-	orig := saveDeps.WritePaneArchive
-	saveDeps.WritePaneArchive = fn
-	return func() { saveDeps.WritePaneArchive = orig }
-}
-
-func withCapturePaneContentsFn(fn func(socket, target string) (string, error)) func() {
-	orig := saveDeps.CapturePaneContents
-	saveDeps.CapturePaneContents = fn
-	return func() { saveDeps.CapturePaneContents = orig }
-}
-
-func withQueryWindowOptionsFn(fn func(string) (map[string]bool, error)) func() {
-	orig := saveDeps.QueryWindowOptions
-	saveDeps.QueryWindowOptions = fn
-	return func() { saveDeps.QueryWindowOptions = orig }
-}
-
-func withClientInfoFn(fn func(string, string) (string, string)) func() {
-	orig := saveDeps.ClientInfo
-	saveDeps.ClientInfo = fn
-	return func() { saveDeps.ClientInfo = orig }
+	ClientInfo:          tmux.ClientSessionInfo,
+	WritePaneArchive:    WritePaneArchive,
 }
 
 // Save orchestrates a full session save and emits ProgressEvents on the
@@ -88,7 +39,7 @@ func Save(ctx context.Context, cfg Config) <-chan ProgressEvent {
 	go func() {
 		defer close(ch)
 		if err := runSave(ctx, cfg, ch); err != nil {
-			sendProgress(ctx, ch, ProgressEvent{Kind: "error", Done: true, Err: err})
+			sendProgress(ctx, ch, ProgressEvent{Kind: ProgressError, Done: true, Err: err})
 		}
 	}()
 	return ch
@@ -106,207 +57,229 @@ func sendProgress(ctx context.Context, ch chan<- ProgressEvent, ev ProgressEvent
 	}
 }
 
-func runSave(ctx context.Context, cfg Config, ch chan<- ProgressEvent) error {
-	// ── Phase 1: discovery ───────────────────────────────────────────────────
+// windowKey names a window by its session and index.
+type windowKey struct {
+	session   string
+	windowIdx int
+}
 
-	sessionSnap, err := saveDeps.FetchSessions(cfg.SocketPath)
+// saveRun carries the state shared by the phases of one save: the tmux
+// surface, the discovered server state grouped for lookup, and the progress
+// counters.
+type saveRun struct {
+	ctx  context.Context
+	cfg  Config
+	ch   chan<- ProgressEvent
+	deps SaveDeps
+
+	sessions         []tmux.Session
+	windowsBySession map[string][]tmux.Window
+	panesByWindow    map[windowKey][]tmux.Pane
+	panesBySession   map[string][]tmux.Pane
+	// popupsByWindow holds the pane indexes of this tool's own popup, a
+	// floating pane that is not part of the user's layout.
+	popupsByWindow map[windowKey]map[int]bool
+
+	total int
+	step  int
+}
+
+// emit sends a progress line at the run's current step. It returns false
+// when the context was cancelled before the send completed.
+func (r *saveRun) emit(kind ProgressKind, id, message string) bool {
+	return sendProgress(r.ctx, r.ch, ProgressEvent{Step: r.step, Total: r.total, Message: message, Kind: kind, ID: id})
+}
+
+func runSave(ctx context.Context, cfg Config, ch chan<- ProgressEvent) error {
+	r := &saveRun{ctx: ctx, cfg: cfg, ch: ch, deps: saveDeps}
+	if err := r.discover(); err != nil {
+		return err
+	}
+	if !r.emit(ProgressInfo, "", "discovering sessions...") {
+		return ctx.Err()
+	}
+
+	saveFile, paneContents, err := r.buildSaveFile()
+	if err != nil {
+		return err
+	}
+	jsonPath, err := r.write(saveFile, paneContents)
+	if err != nil {
+		return err
+	}
+
+	sendProgress(ctx, ch, ProgressEvent{
+		Step:    r.total,
+		Total:   r.total,
+		Message: fmt.Sprintf("saved %d session(s) to %s", len(r.sessions), jsonPath),
+		Kind:    ProgressInfo,
+		Done:    true,
+	})
+	return nil
+}
+
+// discover fetches the server state, groups it by session and window, and
+// works out how many progress steps the save has.
+func (r *saveRun) discover() error {
+	sessionSnap, err := r.deps.FetchSessions(r.cfg.SocketPath)
 	if err != nil {
 		return fmt.Errorf("fetching sessions: %w", err)
 	}
-
-	windowSnap, err := saveDeps.FetchWindows(cfg.SocketPath)
+	windowSnap, err := r.deps.FetchWindows(r.cfg.SocketPath)
 	if err != nil {
 		return fmt.Errorf("fetching windows: %w", err)
 	}
-
-	paneSnap, err := saveDeps.FetchPanes(cfg.SocketPath)
+	paneSnap, err := r.deps.FetchPanes(r.cfg.SocketPath)
 	if err != nil {
 		return fmt.Errorf("fetching panes: %w", err)
 	}
 
-	nSessions := len(sessionSnap.Sessions)
-
-	// group windows by session
-	windowsBySession := make(map[string][]tmux.Window, nSessions)
+	r.sessions = sessionSnap.Sessions
+	r.windowsBySession = make(map[string][]tmux.Window, len(r.sessions))
 	for _, w := range windowSnap.Windows {
-		windowsBySession[w.Session] = append(windowsBySession[w.Session], w)
+		r.windowsBySession[w.Session] = append(r.windowsBySession[w.Session], w)
 	}
 
-	// group panes by session, then by window
-	type sessionWindow struct {
-		session   string
-		windowIdx int
-	}
-	panesByWindow := make(map[sessionWindow][]tmux.Pane)
-	panesBySession := make(map[string][]tmux.Pane, nSessions)
-	popupsByWindow := make(map[sessionWindow]map[int]bool)
+	r.panesByWindow = make(map[windowKey][]tmux.Pane)
+	r.panesBySession = make(map[string][]tmux.Pane, len(r.sessions))
+	r.popupsByWindow = make(map[windowKey]map[int]bool)
+	nPanes := 0
 	for _, p := range paneSnap.Panes {
-		key := sessionWindow{session: p.Session, windowIdx: p.WindowIdx}
+		key := windowKey{session: p.Session, windowIdx: p.WindowIdx}
 		if p.Popup {
-			// The popup is a floating pane in the current window; it is
-			// this tool, not part of the user's layout.
-			if popupsByWindow[key] == nil {
-				popupsByWindow[key] = make(map[int]bool)
+			if r.popupsByWindow[key] == nil {
+				r.popupsByWindow[key] = make(map[int]bool)
 			}
-			popupsByWindow[key][p.Index] = true
+			r.popupsByWindow[key][p.Index] = true
 			continue
 		}
-		panesByWindow[key] = append(panesByWindow[key], p)
-		panesBySession[p.Session] = append(panesBySession[p.Session], p)
+		r.panesByWindow[key] = append(r.panesByWindow[key], p)
+		r.panesBySession[p.Session] = append(r.panesBySession[p.Session], p)
+		nPanes++
 	}
 
-	nWindows := len(windowSnap.Windows)
-	nPanes := 0
-	for _, panes := range panesBySession {
-		nPanes += len(panes)
+	r.total = len(r.sessions) + len(windowSnap.Windows)
+	if r.cfg.CapturePaneContents {
+		r.total += nPanes
 	}
-
-	total := nSessions + nWindows
-	if cfg.CapturePaneContents {
-		total += nPanes
+	r.total++ // write json
+	if r.cfg.CapturePaneContents {
+		r.total++ // write archive
 	}
-	total++ // write json
-	if cfg.CapturePaneContents {
-		total++ // write archive
+	if r.cfg.Name == "" {
+		r.total++ // update last symlink
 	}
-	if cfg.Name == "" {
-		total++ // update last symlink
+	return nil
+}
+
+// buildSaveFile walks the sessions depth-first, recording each one's windows
+// and, when asked, capturing its panes' contents.
+func (r *saveRun) buildSaveFile() (*SaveFile, map[string]string, error) {
+	clientSess, clientLastSess := r.deps.ClientInfo(r.cfg.SocketPath, r.cfg.ClientID)
+	saveFile := &SaveFile{
+		Version:           currentVersion,
+		Timestamp:         time.Now(),
+		Name:              r.cfg.Name,
+		Kind:              normalizeSaveKind(r.cfg.Kind),
+		HasPaneContents:   r.cfg.CapturePaneContents,
+		ClientSession:     clientSess,
+		ClientLastSession: clientLastSess,
 	}
-
-	if !sendProgress(ctx, ch, ProgressEvent{
-		Step:    0,
-		Total:   total,
-		Message: "discovering sessions...",
-		Kind:    "info",
-	}) {
-		return ctx.Err()
-	}
-
-	// ── Phase 2: build session tree (depth-first) ───────────────────────────
-
-	// optionally query window options
-	autoRenameMap, err := saveDeps.QueryWindowOptions(cfg.SocketPath)
-	if err != nil {
-		autoRenameMap = map[string]bool{}
-	}
-
-	// client info
-	clientSess, clientLastSess := saveDeps.ClientInfo(cfg.SocketPath, cfg.ClientID)
-
-	step := 0
-	now := time.Now()
-	var saveFile SaveFile
-	saveFile.Version = currentVersion
-	saveFile.Timestamp = now
-	saveFile.Name = cfg.Name
-	saveFile.Kind = normalizeSaveKind(cfg.Kind)
-	saveFile.HasPaneContents = cfg.CapturePaneContents
-	saveFile.ClientSession = clientSess
-	saveFile.ClientLastSession = clientLastSess
-
 	paneContents := map[string]string{}
 
-	for _, s := range sessionSnap.Sessions {
-		step++
-		if !sendProgress(ctx, ch, ProgressEvent{
-			Step:    step,
-			Total:   total,
-			Message: fmt.Sprintf("saving session %s...", s.Name),
-			Kind:    "session",
-			ID:      s.Name,
-		}) {
-			return ctx.Err()
+	for _, s := range r.sessions {
+		r.step++
+		if !r.emit(ProgressSession, s.Name, fmt.Sprintf("saving session %s...", s.Name)) {
+			return nil, nil, r.ctx.Err()
 		}
-
 		sess := Session{
 			Name:     s.Name,
 			Path:     s.Path,
 			Created:  parseCreated(s),
 			Attached: s.Attached,
 		}
-
-		// ── windows for this session ────────────────────────────────
-		wins := windowsBySession[s.Name]
-		if len(wins) > 0 {
+		if wins := r.windowsBySession[s.Name]; len(wins) > 0 {
 			var winIDs []string
-			for _, w := range wins {
-				winIDs = append(winIDs, fmt.Sprintf("%s:%d", s.Name, w.Index))
-
-				autoRename := autoRenameMap[w.InternalID]
-				key := sessionWindow{session: s.Name, windowIdx: w.Index}
-				var savedPanes []Pane
-				for _, p := range panesByWindow[key] {
-					savedPanes = append(savedPanes, Pane{
-						Index:      p.Index,
-						WorkingDir: p.Path,
-						Title:      p.Title,
-						Command:    p.Command,
-						Width:      p.Width,
-						Height:     p.Height,
-						Active:     p.Active,
-						Floating:   p.Floating,
-					})
-				}
-				sess.Windows = append(sess.Windows, Window{
-					Index:           w.Index,
-					Name:            w.Name,
-					Layout:          dropLayoutPanes(selectableLayout(w.Layout), popupsByWindow[key]),
-					Active:          w.Active,
-					AutomaticRename: autoRename,
-					Panes:           savedPanes,
-				})
-			}
-
-			step += len(wins)
-			if !sendProgress(ctx, ch, ProgressEvent{
-				Step:    step,
-				Total:   total,
-				Message: fmt.Sprintf("saving windows for session %s: %s", s.Name, strings.Join(winIDs, " ")),
-				Kind:    "window",
-				ID:      s.Name,
-			}) {
-				return ctx.Err()
+			sess.Windows, winIDs = r.saveWindows(s.Name, wins)
+			r.step += len(wins)
+			if !r.emit(ProgressWindow, s.Name, fmt.Sprintf("saving windows for session %s: %s", s.Name, strings.Join(winIDs, " "))) {
+				return nil, nil, r.ctx.Err()
 			}
 		}
-
-		// ── capture panes for this session ──────────────────────────
-		if cfg.CapturePaneContents {
-			panes := panesBySession[s.Name]
-			if len(panes) > 0 {
-				var paneIDs []string
-				for _, p := range panes {
-					paneIDs = append(paneIDs, p.ID)
-					// p.ID is "session:window.pane", which tmux cannot
-					// resolve when the session name holds ":" or ".";
-					// it stays the archive key, the pane id is the target.
-					target := p.PaneID
-					if target == "" {
-						target = p.ID
-					}
-					content, err := saveDeps.CapturePaneContents(cfg.SocketPath, target)
-					if err != nil {
-						return fmt.Errorf("capturing pane %s: %w", p.ID, err)
-					}
-					paneContents[paneArchiveEntry(p.ID)] = strings.TrimRight(content, "\n") + "\n"
-				}
-
-				step += len(panes)
-				if !sendProgress(ctx, ch, ProgressEvent{
-					Step:    step,
-					Total:   total,
-					Message: fmt.Sprintf("capturing panes for session %s: %s", s.Name, strings.Join(paneIDs, " ")),
-					Kind:    "pane",
-					ID:      s.Name,
-				}) {
-					return ctx.Err()
-				}
+		if panes := r.panesBySession[s.Name]; r.cfg.CapturePaneContents && len(panes) > 0 {
+			paneIDs, err := r.capturePanes(panes, paneContents)
+			if err != nil {
+				return nil, nil, err
+			}
+			r.step += len(panes)
+			if !r.emit(ProgressPane, s.Name, fmt.Sprintf("capturing panes for session %s: %s", s.Name, strings.Join(paneIDs, " "))) {
+				return nil, nil, r.ctx.Err()
 			}
 		}
-
 		saveFile.Sessions = append(saveFile.Sessions, sess)
 	}
+	return saveFile, paneContents, nil
+}
 
-	jsonPath := savePath(cfg.SaveDir, cfg.Name)
+// saveWindows records the windows of one session with their panes, and
+// returns their display ids for the progress line.
+func (r *saveRun) saveWindows(session string, wins []tmux.Window) ([]Window, []string) {
+	saved := make([]Window, 0, len(wins))
+	ids := make([]string, 0, len(wins))
+	for _, w := range wins {
+		ids = append(ids, fmt.Sprintf("%s:%d", session, w.Index))
+		key := windowKey{session: session, windowIdx: w.Index}
+		var panes []Pane
+		for _, p := range r.panesByWindow[key] {
+			panes = append(panes, Pane{
+				Index:      p.Index,
+				WorkingDir: p.Path,
+				Title:      p.Title,
+				Command:    p.Command,
+				Width:      p.Width,
+				Height:     p.Height,
+				Active:     p.Active,
+				Floating:   p.Floating,
+			})
+		}
+		saved = append(saved, Window{
+			Index:  w.Index,
+			Name:   w.Name,
+			Layout: dropLayoutPanes(selectableLayout(w.Layout), r.popupsByWindow[key]),
+			Active: w.Active,
+			Panes:  panes,
+		})
+	}
+	return saved, ids
+}
+
+// capturePanes stores the contents of each pane under its archive entry name
+// and returns the panes' display ids for the progress line.
+func (r *saveRun) capturePanes(panes []tmux.Pane, contents map[string]string) ([]string, error) {
+	ids := make([]string, 0, len(panes))
+	for _, p := range panes {
+		ids = append(ids, p.ID)
+		// p.ID is "session:window.pane", which tmux cannot resolve when the
+		// session name holds ":" or "."; it stays the archive key, the pane
+		// id is the target.
+		target := p.PaneID
+		if target == "" {
+			target = p.ID
+		}
+		content, err := r.deps.CapturePaneContents(r.cfg.SocketPath, target)
+		if err != nil {
+			return nil, fmt.Errorf("capturing pane %s: %w", p.ID, err)
+		}
+		contents[paneArchiveEntry(p.ID)] = strings.TrimRight(content, "\n") + "\n"
+	}
+	return ids, nil
+}
+
+// write publishes the save: the pane archive first, then the JSON file, then
+// the "last" pointer. A save that fails before the JSON is written leaves no
+// archive behind.
+func (r *saveRun) write(saveFile *SaveFile, paneContents map[string]string) (string, error) {
+	jsonPath := savePath(r.cfg.SaveDir, r.cfg.Name)
 	published := false
 	defer func() {
 		if !published {
@@ -314,68 +287,36 @@ func runSave(ctx context.Context, cfg Config, ch chan<- ProgressEvent) error {
 		}
 	}()
 
-	// ── Phase 3: write pane archive ─────────────────────────────────────────
-
-	if cfg.CapturePaneContents {
+	if r.cfg.CapturePaneContents {
 		archivePath := paneArchivePath(jsonPath)
-		step++
-		if !sendProgress(ctx, ch, ProgressEvent{
-			Step:    step,
-			Total:   total,
-			Message: fmt.Sprintf("writing pane archive %s", archivePath),
-			Kind:    "info",
-		}) {
-			return ctx.Err()
+		r.step++
+		if !r.emit(ProgressInfo, "", fmt.Sprintf("writing pane archive %s", archivePath)) {
+			return "", r.ctx.Err()
 		}
-		if err := saveDeps.WritePaneArchive(archivePath, paneContents); err != nil {
-			return fmt.Errorf("writing pane archive: %w", err)
+		if err := r.deps.WritePaneArchive(archivePath, paneContents); err != nil {
+			return "", fmt.Errorf("writing pane archive: %w", err)
 		}
 	}
 
-	// ── Phase 4: write JSON ─────────────────────────────────────────────────
-
-	step++
-	if !sendProgress(ctx, ch, ProgressEvent{
-		Step:    step,
-		Total:   total,
-		Message: fmt.Sprintf("writing %s", jsonPath),
-		Kind:    "info",
-	}) {
-		return ctx.Err()
+	r.step++
+	if !r.emit(ProgressInfo, "", fmt.Sprintf("writing %s", jsonPath)) {
+		return "", r.ctx.Err()
 	}
-	if err := WriteSaveFile(jsonPath, &saveFile); err != nil {
-		return fmt.Errorf("writing save file: %w", err)
+	if err := WriteSaveFile(jsonPath, saveFile); err != nil {
+		return "", fmt.Errorf("writing save file: %w", err)
 	}
-
 	published = true
 
-	// ── Phase 5: update last symlink ────────────────────────────────────────
-
-	if shouldUpdateLast(cfg) {
-		step++
-		if !sendProgress(ctx, ch, ProgressEvent{
-			Step:    step,
-			Total:   total,
-			Message: "updating last symlink",
-			Kind:    "info",
-		}) {
-			return ctx.Err()
+	if shouldUpdateLast(r.cfg) {
+		r.step++
+		if !r.emit(ProgressInfo, "", "updating last symlink") {
+			return "", r.ctx.Err()
 		}
-		if err := updateLastSymlink(cfg.SaveDir, filepath.Base(jsonPath)); err != nil {
-			return fmt.Errorf("updating last symlink: %w", err)
+		if err := updateLastSymlink(r.cfg.SaveDir, filepath.Base(jsonPath)); err != nil {
+			return "", fmt.Errorf("updating last symlink: %w", err)
 		}
 	}
-
-	// ── Done ────────────────────────────────────────────────────────────────
-
-	sendProgress(ctx, ch, ProgressEvent{
-		Step:    total,
-		Total:   total,
-		Message: fmt.Sprintf("saved %d session(s) to %s", nSessions, jsonPath),
-		Kind:    "info",
-		Done:    true,
-	})
-	return nil
+	return jsonPath, nil
 }
 
 // parseCreated returns the session creation timestamp.

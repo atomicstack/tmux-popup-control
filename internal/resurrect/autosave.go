@@ -66,24 +66,6 @@ var withAutosaveLockFn = func(dir string, critical func() error) error {
 	return critical()
 }
 
-func withAutosaveNowFn(fn func() time.Time) func() {
-	orig := autosaveNowFn
-	autosaveNowFn = fn
-	return func() { autosaveNowFn = orig }
-}
-
-func withAutosaveSleepFn(fn func(time.Duration)) func() {
-	orig := autosaveSleepFn
-	autosaveSleepFn = fn
-	return func() { autosaveSleepFn = orig }
-}
-
-func withWithAutosaveLockFn(fn func(string, func() error) error) func() {
-	orig := withAutosaveLockFn
-	withAutosaveLockFn = fn
-	return func() { withAutosaveLockFn = orig }
-}
-
 // RunAutoSave performs one autosave: save, then prune excess autosaves.
 func RunAutoSave(cfg Config, maxSaves int) error {
 	maxSaves = max(maxSaves, 1)

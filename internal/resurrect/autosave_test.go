@@ -127,10 +127,6 @@ func TestRunAutoSaveWritesAutoSaveAndUpdatesLast(t *testing.T) {
 	defer restoreFetchWindows()
 	restoreFetchPanes := withFetchPanesFn(func(string) (tmux.PaneSnapshot, error) { return makePanes("main", 0), nil })
 	defer restoreFetchPanes()
-	restoreWindowOpts := withQueryWindowOptionsFn(func(string) (map[string]bool, error) {
-		return map[string]bool{}, nil
-	})
-	defer restoreWindowOpts()
 	restoreClientInfo := withClientInfoFn(func(string, string) (string, string) {
 		return "", ""
 	})
@@ -185,10 +181,6 @@ func TestRunAutoSavePrunesOlderAutoSavesButKeepsManualSaves(t *testing.T) {
 	defer restoreFetchWindows()
 	restoreFetchPanes := withFetchPanesFn(func(string) (tmux.PaneSnapshot, error) { return makePanes("main", 0), nil })
 	defer restoreFetchPanes()
-	restoreWindowOpts := withQueryWindowOptionsFn(func(string) (map[string]bool, error) {
-		return map[string]bool{}, nil
-	})
-	defer restoreWindowOpts()
 	restoreClientInfo := withClientInfoFn(func(string, string) (string, string) {
 		return "", ""
 	})
@@ -277,7 +269,6 @@ func stubSaveFetchers(t *testing.T) {
 	t.Cleanup(withFetchSessionsFn(func(string) (tmux.SessionSnapshot, error) { return makeSessions("main"), nil }))
 	t.Cleanup(withFetchWindowsFn(func(string) (tmux.WindowSnapshot, error) { return makeWindows("main", 0), nil }))
 	t.Cleanup(withFetchPanesFn(func(string) (tmux.PaneSnapshot, error) { return makePanes("main", 0), nil }))
-	t.Cleanup(withQueryWindowOptionsFn(func(string) (map[string]bool, error) { return map[string]bool{}, nil }))
 	t.Cleanup(withClientInfoFn(func(string, string) (string, string) { return "", "" }))
 }
 

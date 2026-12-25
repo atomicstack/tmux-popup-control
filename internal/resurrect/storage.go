@@ -26,14 +26,6 @@ var storageDeps = StorageDeps{
 	ShowOption: tmux.ShowOption,
 }
 
-// withTmuxOptionFn replaces tmuxOptionFn for the duration of a test and
-// returns a restore function.
-func withTmuxOptionFn(fn func(socket, opt string) string) func() {
-	orig := storageDeps.ShowOption
-	storageDeps.ShowOption = fn
-	return func() { storageDeps.ShowOption = orig }
-}
-
 // ResolveDir returns the directory used for save files. Lookup chain:
 //  1. TMUX_POPUP_CONTROL_SESSION_STORAGE_DIR env var
 //  2. @tmux-popup-control-session-storage-dir tmux option

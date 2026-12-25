@@ -24,3 +24,14 @@ func TestPluginInstallCellStyledSegmentKeepsOwnBackground(t *testing.T) {
 		t.Errorf("segment in a coloured cell = %q, want the cell background %q", got, want)
 	}
 }
+
+// The tick on a finished save or restore is drawn by the UI from the event's
+// kind; the resurrect package sends plain text.
+func TestResurrectSuccessLineGetsATick(t *testing.T) {
+	if got := styledResurrectLine(logEntry{message: "restored 2 session(s)", kind: "success"}); !strings.HasPrefix(got, "restored 2 session(s) ") || !strings.Contains(got, "✓") {
+		t.Errorf("success line = %q, want the message followed by a tick", got)
+	}
+	if got := styledResurrectLine(logEntry{message: "plain", kind: "info"}); got != "plain" {
+		t.Errorf("info line = %q, want it unchanged", got)
+	}
+}

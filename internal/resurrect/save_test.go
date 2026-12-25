@@ -92,10 +92,6 @@ func TestSave(t *testing.T) {
 		return "pane content for " + target, nil
 	})
 	defer restoreCapture()
-	restoreWindowOpts := withQueryWindowOptionsFn(func(string) (map[string]bool, error) {
-		return map[string]bool{}, nil
-	})
-	defer restoreWindowOpts()
 	restoreClientInfo := withClientInfoFn(func(string, string) (clientSession, clientLastSession string) {
 		return "alpha", ""
 	})
@@ -203,10 +199,6 @@ func TestSaveNoSessions(t *testing.T) {
 		return tmux.PaneSnapshot{}, nil
 	})
 	defer restoreFetchPanes()
-	restoreWindowOpts := withQueryWindowOptionsFn(func(string) (map[string]bool, error) {
-		return map[string]bool{}, nil
-	})
-	defer restoreWindowOpts()
 	restoreClientInfo := withClientInfoFn(func(string, string) (clientSession, clientLastSession string) {
 		return "", ""
 	})
@@ -259,10 +251,6 @@ func TestSaveNormalizesWindowLayoutWithVisibleSuffix(t *testing.T) {
 		return makePanes("pi", 0), nil
 	})
 	defer restoreFetchPanes()
-	restoreWindowOpts := withQueryWindowOptionsFn(func(string) (map[string]bool, error) {
-		return map[string]bool{}, nil
-	})
-	defer restoreWindowOpts()
 	restoreClientInfo := withClientInfoFn(func(string, string) (clientSession, clientLastSession string) {
 		return "pi", ""
 	})
@@ -303,10 +291,6 @@ func TestSaveNoPaneContents(t *testing.T) {
 	defer restoreFetchWindows()
 	restoreFetchPanes := withFetchPanesFn(func(string) (tmux.PaneSnapshot, error) { return panes, nil })
 	defer restoreFetchPanes()
-	restoreWindowOpts := withQueryWindowOptionsFn(func(string) (map[string]bool, error) {
-		return map[string]bool{}, nil
-	})
-	defer restoreWindowOpts()
 	restoreClientInfo := withClientInfoFn(func(string, string) (clientSession, clientLastSession string) {
 		return "main", ""
 	})
@@ -372,10 +356,6 @@ func TestSaveNamedSnapshot(t *testing.T) {
 	defer restoreFetchWindows()
 	restoreFetchPanes := withFetchPanesFn(func(string) (tmux.PaneSnapshot, error) { return panes, nil })
 	defer restoreFetchPanes()
-	restoreWindowOpts := withQueryWindowOptionsFn(func(string) (map[string]bool, error) {
-		return map[string]bool{}, nil
-	})
-	defer restoreWindowOpts()
 	restoreClientInfo := withClientInfoFn(func(string, string) (clientSession, clientLastSession string) {
 		return "work", ""
 	})
@@ -429,10 +409,6 @@ func TestSaveCaptureError(t *testing.T) {
 		return "", captureErr
 	})
 	defer restoreCapture()
-	restoreWindowOpts := withQueryWindowOptionsFn(func(string) (map[string]bool, error) {
-		return map[string]bool{}, nil
-	})
-	defer restoreWindowOpts()
 	restoreClientInfo := withClientInfoFn(func(string, string) (clientSession, clientLastSession string) {
 		return "dev", ""
 	})
@@ -492,10 +468,6 @@ func TestSaveTimestamp(t *testing.T) {
 	defer restoreFetchWindows()
 	restoreFetchPanes := withFetchPanesFn(func(string) (tmux.PaneSnapshot, error) { return panes, nil })
 	defer restoreFetchPanes()
-	restoreWindowOpts := withQueryWindowOptionsFn(func(string) (map[string]bool, error) {
-		return map[string]bool{}, nil
-	})
-	defer restoreWindowOpts()
 	restoreClientInfo := withClientInfoFn(func(string, string) (clientSession, clientLastSession string) {
 		return "ts", ""
 	})
@@ -524,7 +496,7 @@ func TestSaveTimestamp(t *testing.T) {
 }
 
 // filterByKind returns only events matching the given Kind.
-func filterByKind(events []ProgressEvent, kind string) []ProgressEvent {
+func filterByKind(events []ProgressEvent, kind ProgressKind) []ProgressEvent {
 	var out []ProgressEvent
 	for _, ev := range events {
 		if ev.Kind == kind {
@@ -562,10 +534,6 @@ func TestSaveMarksFloatingPanes(t *testing.T) {
 	defer restoreFetchWindows()
 	restoreFetchPanes := withFetchPanesFn(func(string) (tmux.PaneSnapshot, error) { return panes, nil })
 	defer restoreFetchPanes()
-	restoreWindowOpts := withQueryWindowOptionsFn(func(string) (map[string]bool, error) {
-		return map[string]bool{}, nil
-	})
-	defer restoreWindowOpts()
 	restoreClientInfo := withClientInfoFn(func(string, string) (clientSession, clientLastSession string) {
 		return "alpha", ""
 	})

@@ -23,7 +23,7 @@ type resurrectState struct {
 
 type logEntry struct {
 	message string
-	kind    string // "session", "window", "pane", "info", "error"
+	kind    resurrect.ProgressKind
 	id      string
 }
 
